@@ -289,7 +289,22 @@ function hitungPorsiPribadi() {
   return porsiMap;
 }
 
-function rincianBlock(namaLawan, g, warna) {
+// ---------- Status "sudah transfer" (disimpan di browser ini) ----------
+const PAID_STORAGE_KEY = "dolan_sudah_tf_v1";
+const openSections = {}; // status buka/tutup tiap bagian; default terbuka
+
+function loadPaid() {
+  try { return JSON.parse(localStorage.getItem(PAID_STORAGE_KEY)) || {}; } catch (e) { return {}; }
+}
+function savePaid(obj) {
+  try { localStorage.setItem(PAID_STORAGE_KEY, JSON.stringify(obj)); } catch (e) {}
+}
+// Kunci memuat nominal total: kalau jumlahnya berubah (ada transaksi baru), centang otomatis reset
+const paidKey = (g) => `${g.dari}>${g.ke}|${g.total}`;
+
+function rincianBlock(namaLawan, g, warna, paid, labelCek) {
+  const key = paidKey(g);
+  const done = !!paid[key];
   const rows = g.items.map(it => `
     <div class="flex justify-between gap-3 text-xs text-slate-500 py-0.5">
       <span>${escapeHtml(it.item)}</span>
@@ -297,8 +312,14 @@ function rincianBlock(namaLawan, g, warna) {
     </div>`).join("");
 
   return `
-    <div class="py-3">
-      <div class="text-sm font-semibold text-slate-800 mb-1">${escapeHtml(namaLawan)}</div>
+    <div class="tf-block py-3 ${done ? "tf-done" : ""}">
+      <div class="flex items-center justify-between gap-3 mb-1">
+        <div class="tf-name text-sm font-semibold text-slate-800">${escapeHtml(namaLawan)}</div>
+        <label class="flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer select-none">
+          <input type="checkbox" class="tf-check rounded text-green-600 focus:ring-green-500" data-paykey="${escapeHtml(key)}" ${done ? "checked" : ""}>
+          <span>${labelCek}</span>
+        </label>
+      </div>
       ${rows}
       <div class="flex justify-between gap-3 text-sm font-bold mt-1.5 pt-1.5 border-t border-slate-100">
         <span class="text-slate-700">Total</span>
@@ -307,35 +328,36 @@ function rincianBlock(namaLawan, g, warna) {
     </div>`;
 }
 
-function personCard(nama, porsi, groups) {
+function sectionBlock(nama, jenis, judul, groups, sisi, warna, labelCek, paid) {
+  const skey = `${nama}|${jenis}`;
+  const isOpen = openSections[skey] !== false;
+  const total = groups.reduce((s, g) => s + g.total, 0);
+  const rows = groups.map(g => rincianBlock(sisi === "ke" ? g.ke : g.dari, g, warna, paid, labelCek)).join("");
+
+  return `
+    <details class="mt-4" data-skey="${escapeHtml(skey)}" ${isOpen ? "open" : ""}>
+      <summary class="tf-summary flex items-center justify-between gap-3 cursor-pointer select-none">
+        <span class="flex items-center gap-2 text-xs font-semibold uppercase text-slate-500">
+          <span class="tf-chevron">&#9656;</span>${judul}
+        </span>
+        <span class="text-xs text-slate-500">
+          <span class="tf-progress"></span>
+          <span class="font-bold text-sm text-slate-900 ml-1">${formatRupiah(total)}</span>
+        </span>
+      </summary>
+      <div class="divide-y divide-slate-100 mt-1">${rows}</div>
+    </details>`;
+}
+
+function personCard(nama, porsi, groups, paid) {
   const keluar = groups.filter(g => g.dari === nama);
   const masuk = groups.filter(g => g.ke === nama);
 
   const border = keluar.length ? "border-red-200" : masuk.length ? "border-green-200" : "border-slate-200";
 
   let body = "";
-  if (keluar.length) {
-    const total = keluar.reduce((s, g) => s + g.total, 0);
-    body += `
-      <div class="mt-4">
-        <div class="text-xs font-semibold uppercase text-slate-500">Transfer ke :</div>
-        <div class="divide-y divide-slate-100">
-          ${keluar.map(g => rincianBlock(g.ke, g, "text-red-600")).join("")}
-        </div>
-        ${keluar.length > 1 ? `<div class="flex justify-between pt-2 border-t-2 border-slate-200 text-sm font-bold text-slate-900"><span>Total semua transfer</span><span>${formatRupiah(total)}</span></div>` : ""}
-      </div>`;
-  }
-  if (masuk.length) {
-    const total = masuk.reduce((s, g) => s + g.total, 0);
-    body += `
-      <div class="mt-4">
-        <div class="text-xs font-semibold uppercase text-slate-500">Terima dari :</div>
-        <div class="divide-y divide-slate-100">
-          ${masuk.map(g => rincianBlock(g.dari, g, "text-green-600")).join("")}
-        </div>
-        ${masuk.length > 1 ? `<div class="flex justify-between pt-2 border-t-2 border-slate-200 text-sm font-bold text-slate-900"><span>Total semua diterima</span><span>${formatRupiah(total)}</span></div>` : ""}
-      </div>`;
-  }
+  if (keluar.length) body += sectionBlock(nama, "keluar", "Transfer ke :", keluar, "ke", "text-red-600", "Sudah tf", paid);
+  if (masuk.length) body += sectionBlock(nama, "masuk", "Terima dari :", masuk, "dari", "text-green-600", "Sudah terima", paid);
   if (!keluar.length && !masuk.length) {
     body = `<p class="mt-4 text-sm text-slate-400">Tidak ada transfer.</p>`;
   }
@@ -353,12 +375,26 @@ function personCard(nama, porsi, groups) {
     </div>`;
 }
 
+// Perbarui teks "x/y selesai" di tiap bagian
+function refreshProgress() {
+  document.querySelectorAll("#transferSummary details[data-skey]").forEach(d => {
+    const checks = d.querySelectorAll(".tf-check");
+    const done = Array.from(checks).filter(c => c.checked).length;
+    const el = d.querySelector(".tf-progress");
+    if (!el) return;
+    el.textContent = done === checks.length ? "Semua selesai \u2713" : `${done}/${checks.length} selesai`;
+    el.classList.toggle("text-green-600", done === checks.length);
+    el.classList.toggle("font-semibold", done === checks.length);
+  });
+}
+
 function renderTransfer() {
   const me = document.getElementById("meSelect").value;
   const summary = document.getElementById("transferSummary");
 
   const porsiMap = hitungPorsiPribadi();
   const groups = hitungUtang();
+  const paid = loadPaid();
 
   const names = me === "ALL" ? Object.keys(porsiMap) : [me];
   if (names.length === 0) {
@@ -366,5 +402,31 @@ function renderTransfer() {
     return;
   }
 
-  summary.innerHTML = names.map(n => personCard(n, porsiMap[n] || 0, groups)).join("");
+  summary.innerHTML = names.map(n => personCard(n, porsiMap[n] || 0, groups, paid)).join("");
+  refreshProgress();
 }
+
+// Centang "sudah tf": simpan, lalu sinkronkan kartu pengirim & penerima tanpa render ulang
+document.getElementById("transferSummary").addEventListener("change", (e) => {
+  const cb = e.target;
+  if (!cb.classList || !cb.classList.contains("tf-check")) return;
+
+  const key = cb.dataset.paykey;
+  const paid = loadPaid();
+  if (cb.checked) paid[key] = true; else delete paid[key];
+  savePaid(paid);
+
+  document.querySelectorAll("#transferSummary .tf-check").forEach(o => {
+    if (o.dataset.paykey === key) {
+      o.checked = cb.checked;
+      o.closest(".tf-block").classList.toggle("tf-done", cb.checked);
+    }
+  });
+  refreshProgress();
+});
+
+// Ingat bagian mana yang dibuka/ditutup (event toggle tidak bubbling, jadi pakai capture)
+document.getElementById("transferSummary").addEventListener("toggle", (e) => {
+  const d = e.target;
+  if (d && d.dataset && d.dataset.skey) openSections[d.dataset.skey] = d.open;
+}, true);
