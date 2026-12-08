@@ -136,17 +136,14 @@
     <main id="tabRincian" class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 bg-slate-50 p-4 rounded-lg border border-slate-200">
         <div>
-          <span class="block text-xs font-semibold uppercase text-slate-500 mb-1" id="rincianHeaderLabel">Rincian Pengeluaran</span>
+          <span class="block text-xs font-semibold uppercase text-slate-500 mb-1">Rincian Pengeluaran</span>
           <span class="text-lg font-bold text-slate-900" id="currentUserFilterLabel">Semua Transaksi</span>
-          <p class="text-xs text-slate-500 mt-1" id="rincianNote">Baris dengan namamu di-highlight biru.</p>
-          <select id="personFilter" class="hidden w-full p-2.5 bg-white border border-slate-300 rounded-lg text-sm font-medium focus:outline-none focus:border-blue-500">
-            <option value="ALL">Semua Pengeluaran (Global)</option>
-          </select>
+          <p class="text-xs text-slate-500 mt-1">Baris dengan namamu di-highlight biru.</p>
         </div>
         <div class="flex flex-col justify-center md:items-end">
           <span class="text-xs font-semibold uppercase text-slate-500" id="totalLabel">Total Pengeluaran Global</span>
           <span class="text-2xl font-bold text-blue-600" id="totalAmount">Rp 0</span>
-          <span class="text-xs text-slate-500 mt-1 hidden" id="personalTotalLabel">
+          <span class="text-xs text-slate-500 mt-1">
             Beban kamu: <b id="personalTotalAmount" class="text-slate-700">Rp 0</b>
           </span>
         </div>
@@ -181,6 +178,13 @@
 
       <div id="transferSummary" class="space-y-4"></div>
       <div id="lunasSection"></div>
+
+      <div class="text-center pt-2">
+        <button onclick="toggleShowAllTransfer()" id="btnToggleShowAllTransfer"
+          class="text-sm text-blue-600 hover:underline font-medium bg-white px-4 py-2 rounded-lg shadow-sm border border-slate-200 transition">
+          Lihat semua orang
+        </button>
+      </div>
     </section>
 
   </div>
