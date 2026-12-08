@@ -4,10 +4,10 @@
 const API_URL = "https://script.google.com/macros/s/AKfycby-DG3Bg0qZ3LcMi3cYSqEKRKhn_ME9PpOi9NqunChImcE3XbxQ1YGz1Ms3O2RI2MoF/exec";
 
 const CURRENT_USER_KEY = "dolan_current_user_v1";
-const GENERAL_CHECK = "General Check"; // nama khusus untuk audit (lihat semua)
 
 let globalPeserta = [];
 let globalPengeluaran = [];
+let showAllTransfer = false; // toggle "Lihat semua orang" di tab Rekap Transfer
 
 document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("inputTanggal").valueAsDate = new Date();
@@ -17,12 +17,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const name = document.getElementById("loginNameSelect").value;
     if (!name) return;
     enterAs(name);
-  });
-
-  document.getElementById("personFilter").addEventListener("change", (e) => {
-    const user = getCurrentUser();
-    const highlight = (user && user !== GENERAL_CHECK) ? user : null;
-    renderTable(e.target.value, highlight);
   });
 
   loadData();
@@ -74,25 +68,12 @@ function setCurrentUser(name) {
 function fillLoginDropdown() {
   const sel = document.getElementById("loginNameSelect");
   sel.innerHTML = '<option value="">-- Pilih namamu --</option>';
-
-  const grpPeserta = document.createElement("optgroup");
-  grpPeserta.label = "Peserta";
   globalPeserta.forEach(nama => {
     const opt = document.createElement("option");
     opt.value = nama;
     opt.innerText = nama;
-    grpPeserta.appendChild(opt);
+    sel.appendChild(opt);
   });
-  sel.appendChild(grpPeserta);
-
-  const grpAudit = document.createElement("optgroup");
-  grpAudit.label = "Audit (lihat semua)";
-  const optAudit = document.createElement("option");
-  optAudit.value = GENERAL_CHECK;
-  optAudit.innerText = "General Check";
-  grpAudit.appendChild(optAudit);
-  sel.appendChild(grpAudit);
-
   document.getElementById("loginLoading").classList.add("hidden");
   document.getElementById("loginForm").classList.remove("hidden");
 }
@@ -105,71 +86,24 @@ function showGate() {
 
 function enterAs(name) {
   setCurrentUser(name);
-  const isAudit = name === GENERAL_CHECK;
+  showAllTransfer = false; // reset saat masuk
 
-  // Badge di header
-  const badge = document.getElementById("currentUserBadge");
-  if (isAudit) {
-    badge.innerHTML = '<span class="bg-amber-100 text-amber-700 px-2 py-0.5 rounded text-xs font-semibold mr-1">AUDIT</span>General Check';
-  } else {
-    badge.innerText = name;
-  }
-
-  const pf            = document.getElementById("personFilter");
-  const noteEl        = document.getElementById("rincianNote");
-  const personalLabel = document.getElementById("personalTotalLabel");
-  const headerLabel   = document.getElementById("rincianHeaderLabel");
-  const userLabel     = document.getElementById("currentUserFilterLabel");
-
-  let viewFilter;
-  let highlightName;
-
-  if (isAudit) {
-    headerLabel.innerText = "Filter Tampilan (Audit)";
-    userLabel.classList.add("hidden");
-    noteEl.classList.add("hidden");
-    personalLabel.classList.add("hidden");
-    pf.classList.remove("hidden");
-
-    const savedFilter = pf.value;
-    pf.innerHTML = '<option value="ALL">Semua Pengeluaran (Global)</option>';
-    globalPeserta.forEach(nama => {
-      const opt = document.createElement("option");
-      opt.value = nama;
-      opt.innerText = `Rincian: ${nama}`;
-      pf.appendChild(opt);
-    });
-    pf.value = (savedFilter === "ALL" || globalPeserta.includes(savedFilter)) ? savedFilter : "ALL";
-
-    viewFilter = pf.value;
-    highlightName = null;
-
-    document.getElementById("currentUserTransferLabel").innerText = "Semua orang (audit)";
-  } else {
-    headerLabel.innerText = "Rincian Pengeluaran";
-    userLabel.classList.remove("hidden");
-    userLabel.innerText = "Semua Transaksi";
-    noteEl.classList.remove("hidden");
-    personalLabel.classList.remove("hidden");
-    pf.classList.add("hidden");
-
-    viewFilter = "ALL";
-    highlightName = name;
-
-    document.getElementById("currentUserTransferLabel").innerText = name;
-  }
+  document.getElementById("currentUserBadge").innerText = name;
+  document.getElementById("currentUserFilterLabel").innerText = "Semua Transaksi";
+  document.getElementById("currentUserTransferLabel").innerText = name;
 
   document.getElementById("loginGate").classList.add("hidden");
   document.getElementById("appContent").classList.remove("hidden");
 
   setupPeopleUI();
-  renderTable(viewFilter, highlightName);
+  renderTable(name);
   renderTransfer();
 }
 
 function logoutUser() {
   if (!confirm("Yakin mau ganti pengguna? Kamu harus pilih nama lagi.")) return;
   setCurrentUser(null);
+  showAllTransfer = false;
   document.getElementById("loginNameSelect").value = "";
   document.getElementById("formSection").classList.add("hidden");
   showGate();
@@ -197,7 +131,7 @@ async function loadData(silent = false) {
     globalPengeluaran = data.pengeluaran || [];
 
     const savedUser = getCurrentUser();
-    if (savedUser && (globalPeserta.includes(savedUser) || savedUser === GENERAL_CHECK)) {
+    if (savedUser && globalPeserta.includes(savedUser)) {
       enterAs(savedUser);
     } else {
       setCurrentUser(null);
@@ -288,26 +222,22 @@ function setupPeopleUI() {
     checkboxContainer.appendChild(label);
   });
 
-  // Default pembayar = user yang login (kecuali audit, biar kosong dan dipilih manual)
-  if (user && user !== GENERAL_CHECK && globalPeserta.includes(user)) {
+  // Default pembayar = user yang login
+  if (user && globalPeserta.includes(user)) {
     pembayarSelect.value = user;
   }
 }
 
-function renderTable(viewFilter, highlightName) {
+// Tab Rincian: selalu tampil SEMUA transaksi; baris milik user di-highlight biru
+function renderTable(highlightName) {
   const tbody = document.getElementById("expenseList");
   tbody.innerHTML = "";
   let grandTotal = 0;
-  const showAll = viewFilter === "ALL";
 
-  document.getElementById("totalLabel").innerText = showAll
-    ? "Total Pengeluaran Global"
-    : `Total Beban ${viewFilter}`;
-  document.getElementById("amountColHeader").innerText = showAll
-    ? "Total"
-    : `Porsi ${viewFilter}`;
+  document.getElementById("totalLabel").innerText = "Total Pengeluaran Global";
+  document.getElementById("amountColHeader").innerText = "Total";
 
-  // Total pribadi untuk user yang di-highlight
+  // Total pribadi user (beban yang dia tanggung)
   if (highlightName) {
     const personal = globalPengeluaran.reduce((s, r) => s + porsiOrang(r, highlightName), 0);
     document.getElementById("personalTotalAmount").innerText = formatRupiah(Math.round(personal));
@@ -328,25 +258,16 @@ function renderTable(viewFilter, highlightName) {
     const lunas = isYes(row.Lunas);
     const traktir = isYes(row.Traktir);
 
-    // Filter untuk mode audit (lihat 1 orang)
-    if (!showAll && !pesertaList.includes(viewFilter) && !(traktir && pembayar === viewFilter)) {
-      return;
-    }
+    grandTotal += nominal;
 
-    const displayAmount = showAll ? nominal : porsiOrang(row, viewFilter);
-    grandTotal += displayAmount;
-
-    // "Ada namanya" = muncul sebagai peserta ATAU sebagai pembayar
+    // "Ada namanya" = sebagai peserta ATAU sebagai pembayar
     const isMine = highlightName && (pesertaList.includes(highlightName) || pembayar === highlightName);
 
     let catatan = "";
     if (traktir) {
-      const teks = showAll || pembayar === viewFilter
-        ? `Traktir oleh ${pembayar}`
-        : `Ditraktir ${pembayar}`;
-      catatan = `<span class="text-amber-600 block sm:inline sm:ml-1">(${escapeHtml(teks)})</span>`;
-    } else if (!showAll && pesertaList.length > 1) {
-      catatan = `<span class="text-blue-600 block sm:inline sm:ml-1">(Patungan ${pesertaList.length} org dari ${formatRupiah(nominal)})</span>`;
+      catatan = `<span class="text-amber-600 block sm:inline sm:ml-1">(Traktir oleh ${escapeHtml(pembayar)})</span>`;
+    } else if (pesertaList.length > 1) {
+      catatan = `<span class="text-blue-600 block sm:inline sm:ml-1">(Patungan ${pesertaList.length} org)</span>`;
     }
 
     const penanda = (aktif, warna, label) => `
@@ -372,7 +293,7 @@ function renderTable(viewFilter, highlightName) {
       <td class="py-3 px-2 text-slate-600 align-top whitespace-nowrap">${escapeHtml(row.Pembayar)}</td>
       ${penanda(lunas, "text-green-600", "Lunas")}
       ${penanda(traktir, "text-amber-600", "Traktir")}
-      <td class="py-3 px-2 text-right font-semibold text-slate-800 whitespace-nowrap align-top">${formatRupiah(displayAmount)}</td>
+      <td class="py-3 px-2 text-right font-semibold text-slate-800 whitespace-nowrap align-top">${formatRupiah(nominal)}</td>
     `;
     tbody.appendChild(tr);
   });
@@ -541,7 +462,6 @@ function renderTransfer() {
   const me = getCurrentUser();
   if (!me) return;
 
-  const isAudit = me === GENERAL_CHECK;
   const summary = document.getElementById("transferSummary");
   const porsiMap = hitungPorsiPribadi();
   const groups = hitungUtang();
@@ -549,10 +469,23 @@ function renderTransfer() {
 
   renderTidakDihitung();
 
-  // Reguler: cuma kartu sendiri. Audit: kartu semua orang (urut nama).
-  const names = isAudit ? Object.keys(porsiMap).sort() : [me];
+  // Default: kartu user sendiri. Kalau tombol "Lihat semua" aktif: kartu semua orang (urut nama).
+  const names = showAllTransfer ? Object.keys(porsiMap).sort() : [me];
   summary.innerHTML = names.map(n => personCard(n, porsiMap[n] || 0, groups, paid)).join("");
   refreshProgress();
+
+  // Update label header & tombol
+  document.getElementById("currentUserTransferLabel").innerText = showAllTransfer ? "Semua orang" : me;
+
+  const btn = document.getElementById("btnToggleShowAllTransfer");
+  if (btn) {
+    btn.innerText = showAllTransfer ? "Sembunyikan orang lain" : "Lihat semua orang";
+  }
+}
+
+function toggleShowAllTransfer() {
+  showAllTransfer = !showAllTransfer;
+  renderTransfer();
 }
 
 document.getElementById("transferSummary").addEventListener("change", (e) => {
