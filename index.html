@@ -126,24 +126,29 @@
       </form>
     </section>
 
-    <!-- ZONA 4: DASHBOARD FILTER & TABEL RINCIAN -->
+    <!-- NAVIGASI TAB -->
     <nav class="flex gap-1 bg-slate-200 p-1 rounded-xl">
       <button id="tabBtnRincian" onclick="switchTab('rincian')" class="tab-btn tab-active flex-1 py-2.5 text-sm font-medium rounded-lg transition">Rincian</button>
       <button id="tabBtnTransfer" onclick="switchTab('transfer')" class="tab-btn flex-1 py-2.5 text-sm font-medium rounded-lg transition">Rekap Transfer</button>
     </nav>
 
+    <!-- ZONA 4: TAB RINCIAN -->
     <main id="tabRincian" class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 bg-slate-50 p-4 rounded-lg border border-slate-200">
         <div>
-          <span class="block text-xs font-semibold uppercase text-slate-500 mb-1" id="rincianHeaderLabel">Rincian untuk</span>
-          <span class="text-lg font-bold text-slate-900" id="currentUserFilterLabel">-</span>
+          <span class="block text-xs font-semibold uppercase text-slate-500 mb-1" id="rincianHeaderLabel">Rincian Pengeluaran</span>
+          <span class="text-lg font-bold text-slate-900" id="currentUserFilterLabel">Semua Transaksi</span>
+          <p class="text-xs text-slate-500 mt-1" id="rincianNote">Baris dengan namamu di-highlight biru.</p>
           <select id="personFilter" class="hidden w-full p-2.5 bg-white border border-slate-300 rounded-lg text-sm font-medium focus:outline-none focus:border-blue-500">
             <option value="ALL">Semua Pengeluaran (Global)</option>
           </select>
         </div>
         <div class="flex flex-col justify-center md:items-end">
-          <span class="text-xs font-semibold uppercase text-slate-500" id="totalLabel">Total Beban</span>
+          <span class="text-xs font-semibold uppercase text-slate-500" id="totalLabel">Total Pengeluaran Global</span>
           <span class="text-2xl font-bold text-blue-600" id="totalAmount">Rp 0</span>
+          <span class="text-xs text-slate-500 mt-1 hidden" id="personalTotalLabel">
+            Beban kamu: <b id="personalTotalAmount" class="text-slate-700">Rp 0</b>
+          </span>
         </div>
       </div>
 
@@ -158,7 +163,7 @@
               <th class="py-3 px-2">Dibayar</th>
               <th class="py-3 px-2 text-center">Lunas</th>
               <th class="py-3 px-2 text-center">Traktir</th>
-              <th class="py-3 px-2 text-right" id="amountColHeader">Porsi</th>
+              <th class="py-3 px-2 text-right" id="amountColHeader">Total</th>
             </tr>
           </thead>
           <tbody id="expenseList" class="divide-y divide-slate-100"></tbody>
