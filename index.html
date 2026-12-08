@@ -5,32 +5,59 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Catatan Pengeluaran Dolan</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Memanggil file CSS kustom milikmu -->
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="bg-slate-100 text-slate-800 p-4 md:p-8 font-sans">
 
-  <div class="max-w-3xl mx-auto space-y-6">
-    
-    <!-- ========================================== -->
-    <!-- ZONA 1: HEADER & TOMBOL AKSI UTAMA         -->
-    <!-- ========================================== -->
+  <!-- ========================================== -->
+  <!-- LOGIN GATE (SEBELUM MASUK)                 -->
+  <!-- ========================================== -->
+  <section id="loginGate" class="fixed inset-0 bg-slate-100 z-50 flex items-center justify-center p-4">
+    <div class="bg-white p-8 rounded-xl shadow-lg border border-slate-200 w-full max-w-sm">
+      <h1 class="text-xl font-bold text-slate-900 mb-1">Catatan Pengeluaran Dolan</h1>
+      <p class="text-sm text-slate-500 mb-5">Pilih namamu untuk masuk. Tidak perlu password.</p>
+
+      <div id="loginLoading" class="text-sm text-slate-400 flex items-center gap-2 mb-4">
+        <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+        </svg>
+        Memuat daftar nama...
+      </div>
+
+      <form id="loginForm" class="space-y-3 hidden">
+        <select id="loginNameSelect" required class="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-sm">
+          <option value="">-- Pilih namamu --</option>
+        </select>
+        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg text-sm transition">
+          Masuk
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ========================================== -->
+  <!-- APP CONTENT (MULAI TERSEMBUNYI)            -->
+  <!-- ========================================== -->
+  <div id="appContent" class="hidden max-w-3xl mx-auto space-y-6">
+
+    <!-- ZONA 1: HEADER & TOMBOL AKSI UTAMA -->
     <header class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
         <h1 class="text-2xl font-bold text-slate-900">Catatan Pengeluaran Dolan</h1>
-        <p class="text-sm text-slate-500">Input bareng-bareng, rincian otomatis terbagi</p>
+        <p class="text-sm text-slate-500">
+          Masuk sebagai <b id="currentUserBadge" class="text-slate-700">-</b>
+          · <button onclick="logoutUser()" class="text-blue-600 hover:underline">Ganti</button>
+        </p>
       </div>
       <div class="flex gap-2">
-        <!-- [SLOT TOMBOL BARU]: Tambahkan tombol fitur lain (misal: Rekap Utang) di sebelah sini -->
         <button onclick="toggleForm()" id="btnToggleForm" class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg text-sm transition shadow-sm">
           + Catat Pengeluaran
         </button>
       </div>
     </header>
 
-    <!-- ========================================== -->
-    <!-- ZONA 2: FORM INPUT TRANSAKSI               -->
-    <!-- ========================================== -->
+    <!-- ZONA 2: FORM INPUT TRANSAKSI -->
     <section id="formSection" class="hidden fade-in bg-white p-6 rounded-xl shadow-sm border border-blue-200">
       <h2 class="text-lg font-bold mb-4 text-slate-800 border-b pb-2">Tambah Transaksi Baru</h2>
       <form id="expenseForm" class="space-y-4">
@@ -90,8 +117,6 @@
           </label>
         </div>
 
-        <!-- [SLOT INPUT BARU]: Tambahkan kolom input tambahan (misal: Catatan) di sini -->
-
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="toggleForm()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Batal</button>
           <button type="submit" id="btnSubmit" class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-2 rounded-lg text-sm transition">
@@ -101,17 +126,7 @@
       </form>
     </section>
 
-    <!-- ========================================== -->
-    <!-- ZONA 3: SLOT EKSTENSI / FITUR TAMBAHAN     -->
-    <!-- ========================================== -->
-    <section id="customFeatureSlot" class="hidden bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-      <!-- Area ini sengaja disiapkan kosong untuk fitur masa depan (misal: Kalkulator Settlement / Grafik Kategori) -->
-    </section>
-
-    <!-- ========================================== -->
-    <!-- ZONA 4: DASHBOARD FILTER & TABEL RINCIAN   -->
-    <!-- ========================================== -->
-    <!-- Navigasi Tab -->
+    <!-- ZONA 4: DASHBOARD FILTER & TABEL RINCIAN -->
     <nav class="flex gap-1 bg-slate-200 p-1 rounded-xl">
       <button id="tabBtnRincian" onclick="switchTab('rincian')" class="tab-btn tab-active flex-1 py-2.5 text-sm font-medium rounded-lg transition">Rincian</button>
       <button id="tabBtnTransfer" onclick="switchTab('transfer')" class="tab-btn flex-1 py-2.5 text-sm font-medium rounded-lg transition">Rekap Transfer</button>
@@ -120,21 +135,17 @@
     <main id="tabRincian" class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 bg-slate-50 p-4 rounded-lg border border-slate-200">
         <div>
-          <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Filter Tampilan</label>
-          <select id="personFilter" class="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-sm font-medium focus:outline-none focus:border-blue-500">
-            <option value="ALL">Semua Pengeluaran (Global)</option>
-          </select>
+          <span class="block text-xs font-semibold uppercase text-slate-500 mb-1">Rincian untuk</span>
+          <span class="text-lg font-bold text-slate-900" id="currentUserFilterLabel">-</span>
         </div>
         <div class="flex flex-col justify-center md:items-end">
-          <span class="text-xs font-semibold uppercase text-slate-500" id="totalLabel">Total Pengeluaran Global</span>
+          <span class="text-xs font-semibold uppercase text-slate-500" id="totalLabel">Total Beban</span>
           <span class="text-2xl font-bold text-blue-600" id="totalAmount">Rp 0</span>
         </div>
       </div>
 
-      <!-- Loading Indicator -->
       <div id="loading" class="text-center py-8 text-slate-500 text-sm">Mengambil data terbaru dari Google Sheets...</div>
 
-      <!-- Tabel Rincian -->
       <div class="overflow-x-auto hidden" id="tableContainer">
         <table class="w-full text-left border-collapse text-sm">
           <thead>
@@ -144,34 +155,28 @@
               <th class="py-3 px-2">Dibayar</th>
               <th class="py-3 px-2 text-center">Lunas</th>
               <th class="py-3 px-2 text-center">Traktir</th>
-              <th class="py-3 px-2 text-right" id="amountColHeader">Total</th>
-              </tr>
+              <th class="py-3 px-2 text-right" id="amountColHeader">Porsi</th>
+            </tr>
           </thead>
           <tbody id="expenseList" class="divide-y divide-slate-100"></tbody>
         </table>
       </div>
     </main>
 
-    <!-- ========================================== -->
-    <!-- TAB: REKAP TRANSFER (SIAPA TF KE SIAPA)    -->
-    <!-- ========================================== -->
+    <!-- TAB: REKAP TRANSFER -->
     <section id="tabTransfer" class="hidden fade-in space-y-4">
       <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Saya adalah</label>
-        <select id="meSelect" class="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-sm font-medium focus:outline-none focus:border-blue-500">
-          <option value="ALL">Lihat semua orang</option>
-        </select>
+        <span class="block text-xs font-semibold uppercase text-slate-500 mb-1">Rincian transfer untuk</span>
+        <span class="text-lg font-bold text-slate-900" id="currentUserTransferLabel">-</span>
         <p class="text-xs text-slate-400 mt-2">Dihitung apa adanya per pengeluaran, tanpa saling potong antar orang.</p>
       </div>
 
       <div id="transferSummary" class="space-y-4"></div>
-
       <div id="lunasSection"></div>
     </section>
 
   </div>
 
-  <!-- Memanggil file JavaScript utama -->
   <script src="app.js"></script>
 </body>
 </html>
