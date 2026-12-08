@@ -4,6 +4,7 @@
 const API_URL = "https://script.google.com/macros/s/AKfycbxtI6Op6wAwOQo-AuIis29we4RsHPYQ4EqsoGD52qpnrxjg5uiVmb25RPXn7TY0Mzso/exec";
 
 const CURRENT_USER_KEY = "dolan_current_user_v1";
+const DARK_MODE_KEY = "dolan_dark_mode_v1";
 
 let globalPeserta = [];
 let globalPengeluaran = [];
@@ -12,6 +13,8 @@ let showAllTransfer = false;
 let currentSplitMode = "rata"; // "rata" atau "makan"
 
 document.addEventListener("DOMContentLoaded", () => {
+  initDarkMode();
+
   document.getElementById("inputTanggal").valueAsDate = new Date();
 
   document.getElementById("loginForm").addEventListener("submit", (e) => {
@@ -31,8 +34,27 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
 // ==========================================
-// ZONA 2: FUNGSI BANTUAN (HELPERS)
+// ZONA 2: FUNGSI BANTUAN & MODE MALAM (HELPERS)
 // ==========================================
+function initDarkMode() {
+  let isDark = false;
+  try {
+    isDark = localStorage.getItem(DARK_MODE_KEY) === "1";
+  } catch (e) {}
+  document.documentElement.classList.toggle("dark", isDark);
+  const btn = document.getElementById("btnDarkMode");
+  if (btn) btn.innerText = isDark ? "☀️" : "🌙";
+}
+
+function toggleDarkMode() {
+  const isDark = document.documentElement.classList.toggle("dark");
+  try {
+    localStorage.setItem(DARK_MODE_KEY, isDark ? "1" : "0");
+  } catch (e) {}
+  const btn = document.getElementById("btnDarkMode");
+  if (btn) btn.innerText = isDark ? "☀️" : "🌙";
+}
+
 const formatRupiah = (num) => {
   return new Intl.NumberFormat('id-ID', {
     style: 'currency',
@@ -60,6 +82,7 @@ function selectAllPeserta() {
   const allChecked = Array.from(checkboxes).every(cb => cb.checked);
   checkboxes.forEach(cb => cb.checked = !allChecked);
 }
+
 
 // ==========================================
 // ZONA 2A: MODE SPLIT BILL / FORM MAKAN
@@ -661,7 +684,6 @@ function switchTab(tab) {
   });
 }
 
-// Memecah string "Adrian: 25000, Angel: 18000" atau "Adrian, Angel"
 function parsePesertaDetail(row) {
   const raw = String(row.Peserta || "");
   return raw.split(",").map(item => {
