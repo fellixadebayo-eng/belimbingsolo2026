@@ -116,39 +116,6 @@ document.getElementById("expenseForm").addEventListener("submit", async (e) => {
   }
 });
 
-// Fungsi Hapus Data
-async function deleteItem(timestamp, itemName) {
-  if (!timestamp) {
-    alert("Data ini diinput manual di Sheet (tanpa Timestamp). Hapus langsung dari Google Sheets.");
-    return;
-  }
-
-  if (!confirm(`Yakin ingin menghapus catatan "${itemName}"?`)) return;
-
-  const loadingEl = document.getElementById("loading");
-  const tableEl = document.getElementById("tableContainer");
-
-  loadingEl.innerText = "Menghapus data...";
-  loadingEl.classList.remove("hidden");
-  tableEl.classList.add("hidden");
-
-  try {
-    await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({
-        action: "delete",
-        Timestamp: timestamp
-      })
-    });
-
-    await loadData();
-  } catch (err) {
-    alert("Gagal menghapus data. Cek koneksi internet kamu.");
-    loadingEl.classList.add("hidden");
-    tableEl.classList.remove("hidden");
-  }
-}
 
 
 // ==========================================
@@ -206,7 +173,7 @@ function renderTable(selectedPerson) {
     : `Porsi ${selectedPerson}`;
 
   if (globalPengeluaran.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400">Belum ada catatan pengeluaran.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">Belum ada catatan pengeluaran.</td></tr>`;
     document.getElementById("totalAmount").innerText = "Rp 0";
     return;
   }
@@ -230,21 +197,23 @@ function renderTable(selectedPerson) {
     const safeItemName = String(row.Item).replace(/'/g, "\\'");
 
     const tr = document.createElement("tr");
-    tr.className = "hover:bg-slate-50 transition";
-    tr.innerHTML = `
-      <td class="py-3 px-2 whitespace-nowrap text-slate-500 align-top">${formatDate(row.Tanggal)}</td>
-      <td class="py-3 px-2 align-top">
-        <div class="font-medium text-slate-800">
-          ${row.Item} 
-          <span class="text-[11px] font-normal px-1.5 py-0.5 bg-slate-200 rounded text-slate-600 ml-1">${row.Kategori}</span>
-        </div>
-        <div class="text-xs text-slate-400 mt-1">
-          Peserta: ${pesertaList.join(", ")}
-          ${selectedPerson !== "ALL" && pesertaList.length > 1 ? `<span class="text-blue-600 block sm:inline sm:ml-1">(Patungan ${pesertaList.length} org dari ${formatRupiah(nominal)})</span>` : ""}
-        </div>
-      </td>
-      <td class="py-3 px-2 text-slate-600 align-top whitespace-nowrap">${row.Pembayar}</td>
-      <td class="py-3 px-2 text-right font-semibold text-slate-800 whitespace-nowrap align-top">${formatRupiah(displayAmount)}</td>
+ tr.className = "hover:bg-slate-50 transition";
+ tr.innerHTML = `
+   <td class="py-3 px-2 whitespace-nowrap text-slate-500 align-top">${formatDate(row.Tanggal)}</td>
+   <td class="py-3 px-2 align-top">
+     <div class="font-medium text-slate-800">
+       ${row.Item} 
+       <span class="text-[11px] font-normal px-1.5 py-0.5 bg-slate-200 rounded text-slate-600 ml-1">${row.Kategori}</span>
+     </div>
+     <div class="text-xs text-slate-400 mt-1">
+       Peserta: ${pesertaList.join(", ")}
+       ${selectedPerson !== "ALL" && pesertaList.length > 1 ? `<span class="text-blue-600 block sm:inline sm:ml-1">(Patungan ${pesertaList.length} org dari ${formatRupiah(nominal)})</span>` : ""}
+     </div>
+   </td>
+   <td class="py-3 px-2 text-slate-600 align-top whitespace-nowrap">${row.Pembayar}</td>
+   <td class="py-3 px-2 text-right font-semibold text-slate-800 whitespace-nowrap align-top">${formatRupiah(displayAmount)}</td>
+ `;
+ tbody.appendChild(tr);
       <td class="py-3 px-2 text-center align-top">
         <button onclick="deleteItem('${row.Timestamp}', '${safeItemName}')" title="Hapus item ini" class="text-red-500 hover:text-red-700 hover:bg-red-50 p-1.5 rounded transition text-xs font-medium">
           Hapus
