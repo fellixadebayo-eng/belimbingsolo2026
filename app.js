@@ -110,7 +110,7 @@ function logoutUser() {
     "Peringatan:\n" +
     "• Semua centang \"Sudah TF\" di browser ini akan dihapus dan tidak bisa dikembalikan.\n" +
     "• Data transaksi di Google Sheets tetap aman (tidak terhapus).\n" +
-    "• Rundown juga tetap aman (tersimpan di server).\n\n" +
+    "• Rundown juga tetap aman (tersimpan di Google Sheets).\n\n" +
     "Klik OK untuk keluar, atau Cancel untuk tetap di sini.";
 
   if (!confirm(pesan)) return;
@@ -121,7 +121,7 @@ function logoutUser() {
 
   document.getElementById("loginNameSelect").value = "";
   document.getElementById("formSection").classList.add("hidden");
-  document.getElementById("rundownForm").classList.add("hidden");
+  closeRundownForm();
   showGate();
 }
 
@@ -316,7 +316,7 @@ function renderTable(highlightName) {
 
 
 // ==========================================
-// ZONA 5: RUNDOWN
+// ZONA 5: RUNDOWN (Tersinkron ke Sheet "Rundown")
 // ==========================================
 function safeUrl(u) {
   const s = String(u || "").trim();
@@ -326,7 +326,7 @@ function safeUrl(u) {
 function renderRundown() {
   const el = document.getElementById("rundownList");
   if (!globalRundown.length) {
-    el.innerHTML = `<p class="text-center py-8 text-slate-400 text-sm">Belum ada rundown. Klik "+ Tambah" untuk mulai.</p>`;
+    el.innerHTML = `<p class="text-center py-8 text-slate-400 text-sm">Belum ada rundown. Klik "+ Tambah Agenda" untuk mulai.</p>`;
     return;
   }
 
@@ -344,63 +344,65 @@ function renderRundown() {
           <span class="text-slate-600">${escapeHtml(r.selesai || "--:--")}</span>
         </div>
         <div class="flex-1 min-w-0">
-          <div class="font-medium text-slate-800 text-sm break-words">${escapeHtml(r.tujuan || "-")}</div>
+          <div class="font-medium text-slate-800 text-sm break-words">${escapeHtml(r.agenda || "-")}</div>
           ${mapsUrl ? `<a href="${escapeHtml(mapsUrl)}" target="_blank" rel="noopener noreferrer" class="text-xs text-blue-600 hover:underline">Buka di Maps ↗</a>` : ""}
         </div>
         <div class="flex gap-3 text-xs shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-200">
-          <button onclick="editRundown('${r.id}')" class="text-blue-600 hover:underline font-medium">Edit</button>
-          <button onclick="hapusRundown('${r.id}')" class="text-red-600 hover:underline font-medium">Hapus</button>
+          <button onclick="editRundown(${r._row})" class="text-blue-600 hover:underline font-medium">Edit</button>
+          <button onclick="hapusRundown(${r._row})" class="text-red-600 hover:underline font-medium">Hapus</button>
         </div>
       </div>
     `;
   }).join("");
 }
 
-function toggleRundownForm(show) {
-  const form = document.getElementById("rundownForm");
-  const willShow = show === undefined ? form.classList.contains("hidden") : show;
-  if (willShow) {
-    form.classList.remove("hidden");
-  } else {
-    form.classList.add("hidden");
-    resetRundownForm();
-  }
+function openRundownForm() {
+  resetRundownForm();
+  document.getElementById("rundownForm").classList.remove("hidden");
+  document.getElementById("rundownMulai").focus();
+}
+
+function closeRundownForm() {
+  document.getElementById("rundownForm").classList.add("hidden");
+  resetRundownForm();
 }
 
 function resetRundownForm() {
-  document.getElementById("rundownId").value = "";
+  document.getElementById("rundownRow").value = "";
   document.getElementById("rundownMulai").value = "";
   document.getElementById("rundownSelesai").value = "";
-  document.getElementById("rundownTujuan").value = "";
+  document.getElementById("rundownAgenda").value = "";
   document.getElementById("rundownMaps").value = "";
-  document.getElementById("btnRundownSubmit").innerText = "Simpan";
+  document.getElementById("rundownFormTitle").innerText = "Tambah Agenda Baru";
+  document.getElementById("btnRundownSubmit").innerText = "Simpan Agenda";
 }
 
-function editRundown(id) {
-  const item = globalRundown.find(r => r.id === id);
+function editRundown(rowNum) {
+  const item = globalRundown.find(r => Number(r._row) === Number(rowNum));
   if (!item) return;
 
-  document.getElementById("rundownId").value = item.id;
+  document.getElementById("rundownRow").value = item._row;
   document.getElementById("rundownMulai").value = item.mulai || "";
   document.getElementById("rundownSelesai").value = item.selesai || "";
-  document.getElementById("rundownTujuan").value = item.tujuan || "";
+  document.getElementById("rundownAgenda").value = item.agenda || "";
   document.getElementById("rundownMaps").value = item.maps || "";
-  document.getElementById("btnRundownSubmit").innerText = "Update";
+  document.getElementById("rundownFormTitle").innerText = "Edit Agenda";
+  document.getElementById("btnRundownSubmit").innerText = "Update Agenda";
 
-  toggleRundownForm(true);
-  document.getElementById("rundownTujuan").focus();
+  document.getElementById("rundownForm").classList.remove("hidden");
+  document.getElementById("rundownAgenda").focus();
 }
 
-async function hapusRundown(id) {
-  const item = globalRundown.find(r => r.id === id);
+async function hapusRundown(rowNum) {
+  const item = globalRundown.find(r => Number(r._row) === Number(rowNum));
   if (!item) return;
-  if (!confirm(`Hapus "${item.tujuan}" dari rundown?`)) return;
+  if (!confirm(`Hapus "${item.agenda}" dari rundown?`)) return;
 
   try {
     const res = await fetch(API_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "deleteRundown", id: id })
+      body: JSON.stringify({ action: "deleteRundown", _row: Number(rowNum) })
     });
     const result = await res.json();
     if (result.status !== "success") throw new Error(result.message || "Gagal menghapus.");
@@ -413,14 +415,14 @@ async function hapusRundown(id) {
 async function submitRundownForm(e) {
   e.preventDefault();
   const btn = document.getElementById("btnRundownSubmit");
-  const id = document.getElementById("rundownId").value;
+  const rowNum = document.getElementById("rundownRow").value;
 
   const payload = {
-    action: id ? "updateRundown" : "addRundown",
-    id: id || undefined,
+    action: rowNum ? "updateRundown" : "addRundown",
+    _row: rowNum ? Number(rowNum) : undefined,
     mulai: document.getElementById("rundownMulai").value,
     selesai: document.getElementById("rundownSelesai").value,
-    tujuan: document.getElementById("rundownTujuan").value.trim(),
+    agenda: document.getElementById("rundownAgenda").value.trim(),
     maps: document.getElementById("rundownMaps").value.trim()
   };
 
@@ -436,13 +438,13 @@ async function submitRundownForm(e) {
     const result = await res.json();
     if (result.status !== "success") throw new Error(result.message || "Gagal menyimpan.");
 
-    toggleRundownForm(false);
+    closeRundownForm();
     await loadData(true);
   } catch (err) {
     alert("Gagal menyimpan rundown: " + err.message);
   } finally {
     btn.disabled = false;
-    btn.innerText = id ? "Update" : "Simpan";
+    btn.innerText = rowNum ? "Update Agenda" : "Simpan Agenda";
   }
 }
 
