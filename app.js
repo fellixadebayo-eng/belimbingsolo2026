@@ -9,6 +9,7 @@ let globalPeserta = [];
 let globalPengeluaran = [];
 let globalRundown = [];
 let showAllTransfer = false;
+let currentSplitMode = "rata"; // "rata" atau "makan"
 
 document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("inputTanggal").valueAsDate = new Date();
@@ -47,13 +48,121 @@ const formatDate = (dateStr) => {
 };
 
 function toggleForm() {
-  document.getElementById("formSection").classList.toggle("hidden");
+  const sec = document.getElementById("formSection");
+  sec.classList.toggle("hidden");
+  if (!sec.classList.contains("hidden")) {
+    onKategoriChange();
+  }
 }
 
 function selectAllPeserta() {
   const checkboxes = document.querySelectorAll('input[name="pesertaCheck"]');
   const allChecked = Array.from(checkboxes).every(cb => cb.checked);
   checkboxes.forEach(cb => cb.checked = !allChecked);
+}
+
+// ==========================================
+// ZONA 2A: MODE SPLIT BILL / FORM MAKAN
+// ==========================================
+function onKategoriChange() {
+  const kat = document.getElementById("inputKategori").value;
+  if (kat === "Konsumsi") {
+    setSplitMode("makan");
+  } else {
+    setSplitMode("rata");
+  }
+}
+
+function setSplitMode(mode) {
+  currentSplitMode = mode;
+  const btnRata = document.getElementById("btnModeRata");
+  const btnMakan = document.getElementById("btnModeMakan");
+  const rataSec = document.getElementById("rataSection");
+  const makanSec = document.getElementById("makanSection");
+  const nominalWrap = document.getElementById("nominalWrapper");
+  const inputNominal = document.getElementById("inputNominal");
+  const itemGrid = document.getElementById("itemNominalGrid");
+
+  if (mode === "makan") {
+    btnMakan.className = "px-3 py-1 text-xs font-semibold rounded-md bg-white text-blue-600 shadow-sm transition";
+    btnRata.className = "px-3 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition";
+    rataSec.classList.add("hidden");
+    makanSec.classList.remove("hidden");
+    nominalWrap.classList.add("hidden");
+    inputNominal.required = false;
+    itemGrid.classList.remove("sm:grid-cols-2");
+    hitungPreviewMakan();
+  } else {
+    btnRata.className = "px-3 py-1 text-xs font-semibold rounded-md bg-white text-blue-600 shadow-sm transition";
+    btnMakan.className = "px-3 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition";
+    makanSec.classList.add("hidden");
+    rataSec.classList.remove("hidden");
+    nominalWrap.classList.remove("hidden");
+    inputNominal.required = true;
+    itemGrid.classList.add("sm:grid-cols-2");
+  }
+}
+
+function toggleBiayaLain() {
+  const checked = document.getElementById("checkBiayaLain").checked;
+  const wrap = document.getElementById("biayaLainWrapper");
+  if (checked) {
+    wrap.classList.remove("hidden");
+    document.getElementById("inputBiayaLain").focus();
+  } else {
+    wrap.classList.add("hidden");
+    document.getElementById("inputBiayaLain").value = "";
+  }
+  hitungPreviewMakan();
+}
+
+function getHasilKalkulasiMakan() {
+  const inputs = document.querySelectorAll(".makan-person-input");
+  const pemakan = [];
+
+  inputs.forEach(inp => {
+    const val = Number(inp.value) || 0;
+    if (val > 0) {
+      pemakan.push({ nama: inp.dataset.nama, base: val });
+    }
+  });
+
+  if (pemakan.length === 0) {
+    return { total: 0, list: [] };
+  }
+
+  const pakaiPB1 = document.getElementById("checkPB1").checked;
+  const pakaiService = document.getElementById("checkService").checked;
+  const pakaiBiayaLain = document.getElementById("checkBiayaLain").checked;
+  const nominalBiayaLain = pakaiBiayaLain ? (Number(document.getElementById("inputBiayaLain").value) || 0) : 0;
+
+  const persenTambahan = (pakaiPB1 ? 0.10 : 0) + (pakaiService ? 0.05 : 0);
+  const biayaLainPerOrang = nominalBiayaLain / pemakan.length;
+
+  let grandTotal = 0;
+  const listAkhir = pemakan.map(p => {
+    const akhir = Math.round(p.base + (p.base * persenTambahan) + biayaLainPerOrang);
+    grandTotal += akhir;
+    return { nama: p.nama, jumlah: akhir };
+  });
+
+  return { total: grandTotal, list: listAkhir };
+}
+
+function hitungPreviewMakan() {
+  const hasil = getHasilKalkulasiMakan();
+  const totalEl = document.getElementById("makanGrandTotal");
+  const breakdownEl = document.getElementById("makanBreakdownText");
+
+  totalEl.innerText = formatRupiah(hasil.total);
+
+  if (hasil.list.length === 0) {
+    breakdownEl.innerText = "Belum ada nominal yang diisi.";
+  } else {
+    breakdownEl.innerText = hasil.list
+      .map(item => `${item.nama}: ${formatRupiah(item.jumlah)}`)
+      .join(" · ");
+  }
 }
 
 
@@ -172,12 +281,27 @@ async function loadData(silent = false) {
 document.getElementById("expenseForm").addEventListener("submit", async (e) => {
   e.preventDefault();
 
-  const checkedBoxes = document.querySelectorAll('input[name="pesertaCheck"]:checked');
-  const selectedPeserta = Array.from(checkedBoxes).map(cb => cb.value);
+  let nominalFinal = 0;
+  let pesertaFinalString = "";
 
-  if (selectedPeserta.length === 0) {
-    alert("Pilih minimal 1 orang peserta yang ikut menanggung biaya ini.");
-    return;
+  if (currentSplitMode === "makan") {
+    const hasil = getHasilKalkulasiMakan();
+    if (hasil.list.length === 0 || hasil.total <= 0) {
+      alert("Isi nominal makanan minimal untuk 1 orang.");
+      return;
+    }
+    nominalFinal = hasil.total;
+    pesertaFinalString = hasil.list.map(item => `${item.nama}: ${item.jumlah}`).join(", ");
+  } else {
+    const checkedBoxes = document.querySelectorAll('input[name="pesertaCheck"]:checked');
+    const selectedPeserta = Array.from(checkedBoxes).map(cb => cb.value);
+
+    if (selectedPeserta.length === 0) {
+      alert("Pilih minimal 1 orang peserta yang ikut menanggung biaya ini.");
+      return;
+    }
+    nominalFinal = Number(document.getElementById("inputNominal").value) || 0;
+    pesertaFinalString = selectedPeserta.join(", ");
   }
 
   const btnSubmit = document.getElementById("btnSubmit");
@@ -189,9 +313,9 @@ document.getElementById("expenseForm").addEventListener("submit", async (e) => {
     Tanggal: document.getElementById("inputTanggal").value,
     Item: document.getElementById("inputItem").value,
     Kategori: document.getElementById("inputKategori").value,
-    Nominal: document.getElementById("inputNominal").value,
+    Nominal: nominalFinal,
     Pembayar: document.getElementById("inputPembayar").value,
-    Peserta: selectedPeserta.join(", "),
+    Peserta: pesertaFinalString,
     Lunas: document.getElementById("inputLunas").checked ? "y" : "n",
     Traktir: document.getElementById("inputTraktir").checked ? "y" : "n"
   };
@@ -205,6 +329,8 @@ document.getElementById("expenseForm").addEventListener("submit", async (e) => {
 
     document.getElementById("expenseForm").reset();
     document.getElementById("inputTanggal").valueAsDate = new Date();
+    document.getElementById("biayaLainWrapper").classList.add("hidden");
+    setSplitMode("rata");
     toggleForm();
     await loadData();
   } catch (err) {
@@ -222,10 +348,12 @@ document.getElementById("expenseForm").addEventListener("submit", async (e) => {
 function setupPeopleUI() {
   const pembayarSelect = document.getElementById("inputPembayar");
   const checkboxContainer = document.getElementById("checkboxPesertaContainer");
+  const makanContainer = document.getElementById("makanInputsContainer");
   const user = getCurrentUser();
 
   pembayarSelect.innerHTML = '<option value="">-- Pilih yang membayar --</option>';
   checkboxContainer.innerHTML = "";
+  if (makanContainer) makanContainer.innerHTML = "";
 
   globalPeserta.forEach(nama => {
     const optBayar = document.createElement("option");
@@ -233,6 +361,7 @@ function setupPeopleUI() {
     optBayar.innerText = nama;
     pembayarSelect.appendChild(optBayar);
 
+    // Checkbox untuk mode Bagi Rata
     const label = document.createElement("label");
     label.className = "flex items-center space-x-2 text-sm text-slate-700 cursor-pointer";
     label.innerHTML = `
@@ -240,6 +369,21 @@ function setupPeopleUI() {
       <span>${nama}</span>
     `;
     checkboxContainer.appendChild(label);
+
+    // Input Nominal per Orang untuk mode Makan
+    if (makanContainer) {
+      const rowDiv = document.createElement("div");
+      rowDiv.className = "flex items-center justify-between gap-3 bg-white px-3 py-2 rounded-lg border border-slate-200";
+      rowDiv.innerHTML = `
+        <span class="text-sm font-medium text-slate-700">${escapeHtml(nama)}</span>
+        <div class="relative w-36 sm:w-44">
+          <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">Rp</span>
+          <input type="number" data-nama="${escapeHtml(nama)}" oninput="hitungPreviewMakan()" placeholder="0" min="0"
+            class="makan-person-input w-full pl-8 pr-2.5 py-1.5 border border-slate-300 rounded-md text-sm text-right focus:outline-none focus:border-blue-500">
+        </div>
+      `;
+      makanContainer.appendChild(rowDiv);
+    }
   });
 
   if (user && globalPeserta.includes(user)) {
@@ -270,7 +414,9 @@ function renderTable(highlightName) {
 
   reversedData.forEach(row => {
     const nominal = Number(row.Nominal) || 0;
-    const pesertaList = parsePeserta(row);
+    const detailPeserta = parsePesertaDetail(row);
+    const pesertaList = detailPeserta.map(p => p.nama);
+    const isCustomSplit = detailPeserta.some(p => p.custom !== null);
     const pembayar = String(row.Pembayar || "").trim();
     const lunas = isYes(row.Lunas);
     const traktir = isYes(row.Traktir);
@@ -282,9 +428,15 @@ function renderTable(highlightName) {
     let catatan = "";
     if (traktir) {
       catatan = `<span class="text-amber-600 block sm:inline sm:ml-1">(Traktir oleh ${escapeHtml(pembayar)})</span>`;
+    } else if (isCustomSplit) {
+      catatan = `<span class="text-purple-600 block sm:inline sm:ml-1">(Beda per orang)</span>`;
     } else if (pesertaList.length > 1) {
       catatan = `<span class="text-blue-600 block sm:inline sm:ml-1">(Patungan ${pesertaList.length} org)</span>`;
     }
+
+    const tampilanPeserta = isCustomSplit
+      ? detailPeserta.map(p => `${p.nama} (${formatRupiah(p.custom)})`).join(", ")
+      : pesertaList.join(", ");
 
     const penanda = (aktif, warna, label) => `
       <td class="py-3 px-2 text-center align-top" title="${label}: ${aktif ? "ya" : "tidak"}">
@@ -302,7 +454,7 @@ function renderTable(highlightName) {
           ${isMine ? '<span class="text-[10px] font-bold uppercase text-white bg-blue-500 px-1.5 py-0.5 rounded ml-1">Kamu</span>' : ""}
         </div>
         <div class="text-xs text-slate-400 mt-1">
-          Peserta: ${escapeHtml(pesertaList.join(", "))}
+          Peserta: ${escapeHtml(tampilanPeserta)}
           ${catatan}
         </div>
       </td>
@@ -492,7 +644,7 @@ async function submitRundownForm(e) {
 
 
 // ==========================================
-// ZONA 6: REKAP TRANSFER
+// ZONA 6: REKAP TRANSFER (Mendukung Bagi Rata & Beda per Orang)
 // ==========================================
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -509,21 +661,61 @@ function switchTab(tab) {
   });
 }
 
+// Memecah string "Adrian: 25000, Angel: 18000" atau "Adrian, Angel"
+function parsePesertaDetail(row) {
+  const raw = String(row.Peserta || "");
+  return raw.split(",").map(item => {
+    const bagian = item.trim();
+    if (!bagian) return null;
+    if (bagian.includes(":")) {
+      const [namaPart, nomPart] = bagian.split(":");
+      return {
+        nama: namaPart.trim(),
+        custom: Number(nomPart.trim()) || 0
+      };
+    }
+    return { nama: bagian, custom: null };
+  }).filter(Boolean);
+}
+
+function parsePeserta(row) {
+  return parsePesertaDetail(row).map(p => p.nama);
+}
+
+function porsiOrang(row, nama) {
+  const nominal = Number(row.Nominal) || 0;
+  const pembayar = String(row.Pembayar || "").trim();
+  if (isYes(row.Traktir)) return nama === pembayar ? nominal : 0;
+
+  const details = parsePesertaDetail(row);
+  if (details.length === 0) return 0;
+
+  const found = details.find(d => d.nama === nama);
+  if (!found) return 0;
+
+  if (found.custom !== null) {
+    return found.custom;
+  }
+  return nominal / details.length;
+}
+
 function hitungUtang() {
   const map = {};
 
   globalPengeluaran.forEach(row => {
     const nominal = Number(row.Nominal) || 0;
     const pembayar = String(row.Pembayar || "").trim();
-    const pesertaList = String(row.Peserta || "").split(",").map(p => p.trim()).filter(Boolean);
-    if (!nominal || !pembayar || pesertaList.length === 0) return;
+    const details = parsePesertaDetail(row);
+    if (!nominal || !pembayar || details.length === 0) return;
     if (isYes(row.Lunas) || isYes(row.Traktir)) return;
 
-    const porsi = Math.round(nominal / pesertaList.length);
-    pesertaList.forEach(p => {
-      if (p === pembayar) return;
-      const key = p + "\u0000" + pembayar;
-      if (!map[key]) map[key] = { dari: p, ke: pembayar, items: [], total: 0 };
+    details.forEach(d => {
+      if (d.nama === pembayar) return;
+      const porsi = d.custom !== null ? Math.round(d.custom) : Math.round(nominal / details.length);
+      if (porsi <= 0) return;
+
+      const key = d.nama + "\u0000" + pembayar;
+      if (!map[key]) map[key] = { dari: d.nama, ke: pembayar, items: [], total: 0 };
       map[key].items.push({ item: String(row.Item || "-"), jumlah: porsi });
       map[key].total += porsi;
     });
@@ -716,17 +908,6 @@ document.getElementById("tabTransfer").addEventListener("toggle", (e) => {
 function isYes(v) {
   if (v === true) return true;
   return ["y", "ya", "yes", "true", "1"].includes(String(v === undefined || v === null ? "" : v).trim().toLowerCase());
-}
-
-function parsePeserta(row) {
-  return String(row.Peserta || "").split(",").map(p => p.trim()).filter(Boolean);
-}
-
-function porsiOrang(row, nama) {
-  const nominal = Number(row.Nominal) || 0;
-  if (isYes(row.Traktir)) return nama === String(row.Pembayar || "").trim() ? nominal : 0;
-  const peserta = parsePeserta(row);
-  return peserta.includes(nama) && peserta.length ? nominal / peserta.length : 0;
 }
 
 function renderTidakDihitung() {
