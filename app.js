@@ -584,7 +584,7 @@ function renderTidakDihitung() {
     <details class="bg-white p-6 rounded-xl shadow-sm border border-slate-200" data-skey="__tidakDihitung" ${isOpen ? "open" : ""}>
       <summary class="tf-summary flex items-center justify-between gap-3 cursor-pointer select-none">
         <span class="flex items-center gap-2 text-xs font-semibold uppercase text-slate-500">
-          <span class="tf-chevron">&#9656;</span>Tidak dihitung sebagai utang (${list.length})
+          <span class="tf-chevron">&#9656;</span>Sudah lunas sebelum pergi/ditraktir (${list.length})
         </span>
         <span class="text-sm font-bold text-slate-900">${formatRupiah(total)}</span>
       </summary>
