@@ -79,6 +79,17 @@
           </div>
         </div>
 
+        <div class="flex flex-col sm:flex-row sm:gap-8 gap-2">
+          <label class="flex items-start space-x-2 text-sm text-slate-700 cursor-pointer">
+            <input type="checkbox" id="inputLunas" class="mt-0.5 rounded text-blue-600 focus:ring-blue-500">
+            <span>Sudah lunas<span class="block text-xs text-slate-400">Semua sudah bayar ke yang nalangin</span></span>
+          </label>
+          <label class="flex items-start space-x-2 text-sm text-slate-700 cursor-pointer">
+            <input type="checkbox" id="inputTraktir" class="mt-0.5 rounded text-blue-600 focus:ring-blue-500">
+            <span>Traktir<span class="block text-xs text-slate-400">Yang nalangin menanggung semuanya</span></span>
+          </label>
+        </div>
+
         <!-- [SLOT INPUT BARU]: Tambahkan kolom input tambahan (misal: Catatan) di sini -->
 
         <div class="flex justify-end gap-2 pt-2">
@@ -131,6 +142,8 @@
               <th class="py-3 px-2">Tanggal</th>
               <th class="py-3 px-2">Item & Peserta</th>
               <th class="py-3 px-2">Dibayar</th>
+              <th class="py-3 px-2 text-center">Lunas</th>
+              <th class="py-3 px-2 text-center">Traktir</th>
               <th class="py-3 px-2 text-right" id="amountColHeader">Total</th>
               </tr>
           </thead>
@@ -152,6 +165,8 @@
       </div>
 
       <div id="transferSummary" class="space-y-4"></div>
+
+      <div id="lunasSection"></div>
     </section>
 
   </div>
