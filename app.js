@@ -1,7 +1,7 @@
 // ==========================================
 // ZONA 1: KONFIGURASI & STATE GLOBAL
 // ==========================================
-const API_URL = "https://script.google.com/macros/s/AKfycby-DG3Bg0qZ3LcMi3cYSqEKRKhn_ME9PpOi9NqunChImcE3XbxQ1YGz1Ms3O2RI2MoF/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbxtI6Op6wAwOQo-AuIis29we4RsHPYQ4EqsoGD52qpnrxjg5uiVmb25RPXn7TY0Mzso/exec";
 
 const CURRENT_USER_KEY = "dolan_current_user_v1";
 
