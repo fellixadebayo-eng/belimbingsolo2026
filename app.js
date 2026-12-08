@@ -1,7 +1,7 @@
 // ==========================================
 // ZONA 1: KONFIGURASI & STATE GLOBAL
 // ==========================================
-const API_URL = "https://script.google.com/macros/s/AKfycbxtI6Op6wAwOQo-AuIis29we4RsHPYQ4EqsoGD52qpnrxjg5uiVmb25RPXn7TY0Mzso/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycby-DG3Bg0qZ3LcMi3cYSqEKRKhn_ME9PpOi9NqunChImcE3XbxQ1YGz1Ms3O2RI2MoF/exec";
 
 let globalPeserta = [];
 let globalPengeluaran = [];
@@ -209,10 +209,10 @@ function renderTable(selectedPerson) {
       catatan = `<span class="text-blue-600 block sm:inline sm:ml-1">(Patungan ${pesertaList.length} org dari ${formatRupiah(nominal)})</span>`;
     }
 
-    const disabled = row._row ? "" : "disabled title=\"Perbarui Apps Script dulu\"";
-    const toggleCell = (field, checked) => `
-      <td class="py-3 px-2 text-center align-top">
-        <input type="checkbox" class="row-toggle rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer" data-row="${row._row || ""}" data-field="${field}" ${checked ? "checked" : ""} ${disabled}>
+    // Lunas & Traktir hanya ditampilkan di sini; ubah lewat Google Sheets (kolom Lunas / Traktir)
+    const penanda = (aktif, warna, label) => `
+      <td class="py-3 px-2 text-center align-top" title="${label}: ${aktif ? "ya" : "tidak"}">
+        ${aktif ? `<span class="font-bold ${warna}">&#10003;</span>` : `<span class="text-slate-300">&ndash;</span>`}
       </td>`;
 
     const tr = document.createElement("tr");
@@ -230,8 +230,8 @@ function renderTable(selectedPerson) {
         </div>
       </td>
       <td class="py-3 px-2 text-slate-600 align-top whitespace-nowrap">${escapeHtml(row.Pembayar)}</td>
-      ${toggleCell("Lunas", lunas)}
-      ${toggleCell("Traktir", traktir)}
+      ${penanda(lunas, "text-green-600", "Lunas")}
+      ${penanda(traktir, "text-amber-600", "Traktir")}
       <td class="py-3 px-2 text-right font-semibold text-slate-800 whitespace-nowrap align-top">${formatRupiah(displayAmount)}</td>
     `;
     tbody.appendChild(tr);
@@ -479,11 +479,6 @@ function porsiOrang(row, nama) {
   return peserta.includes(nama) && peserta.length ? nominal / peserta.length : 0;
 }
 
-function refreshAll() {
-  renderTable(document.getElementById("personFilter").value);
-  renderTransfer();
-}
-
 // Daftar pengeluaran yang tidak dihitung sebagai utang (tetap tercatat di total global)
 function renderTidakDihitung() {
   const el = document.getElementById("lunasSection");
@@ -517,40 +512,3 @@ function renderTidakDihitung() {
       <div class="divide-y divide-slate-100 mt-1">${rows}</div>
     </details>`;
 }
-
-// Centang Lunas / Traktir di tabel: langsung tampil, lalu disimpan ke Google Sheets
-let pendingUpdates = 0;
-
-document.getElementById("expenseList").addEventListener("change", async (e) => {
-  const cb = e.target;
-  if (!cb.classList || !cb.classList.contains("row-toggle")) return;
-
-  const rowNum = Number(cb.dataset.row);
-  const field = cb.dataset.field;
-  const row = globalPengeluaran.find(r => r._row === rowNum);
-  if (!row) return;
-
-  const lama = row[field];
-  const baru = cb.checked ? "y" : "n";
-  row[field] = baru;
-  refreshAll();
-
-  pendingUpdates++;
-  try {
-    const res = await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "update", _row: rowNum, Item: row.Item, Nominal: row.Nominal, [field]: baru })
-    });
-    let hasil = null;
-    try { hasil = await res.json(); } catch (_) { /* respons tidak terbaca: dianggap berhasil, dicek lewat muat ulang */ }
-    if (hasil && hasil.status === "error") throw new Error(hasil.message);
-  } catch (err) {
-    row[field] = lama;
-    refreshAll();
-    alert("Gagal menyimpan perubahan: " + (err.message || err));
-  } finally {
-    pendingUpdates--;
-    if (pendingUpdates === 0) loadData(true); // sinkron ulang dengan sheet tanpa layar loading
-  }
-});
