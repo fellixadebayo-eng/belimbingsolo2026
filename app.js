@@ -6,7 +6,6 @@ const API_URL = "https://script.google.com/macros/s/AKfycby-DG3Bg0qZ3LcMi3cYSqEK
 let globalPeserta = [];
 let globalPengeluaran = [];
 
-// Inisialisasi awal saat halaman selesai dimuat
 document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("inputTanggal").valueAsDate = new Date();
   loadData();
@@ -62,8 +61,6 @@ async function loadData() {
     setupPeopleUI();
     renderTable(document.getElementById("personFilter").value);
 
-    // [HOOK FITUR BARU]: Panggil fungsi kalkulasi tambahan di sini jika ada
-
     loadingEl.classList.add("hidden");
     tableEl.classList.remove("hidden");
   } catch (err) {
@@ -71,7 +68,6 @@ async function loadData() {
   }
 }
 
-// Event Listener: Tambah Data Baru
 document.getElementById("expenseForm").addEventListener("submit", async (e) => {
   e.preventDefault();
 
@@ -161,14 +157,8 @@ document.getElementById("personFilter").addEventListener("change", (e) => {
 
 function renderTable(selectedPerson) {
   const tbody = document.getElementById("expenseList");
-  const transferSummaryEl = document.getElementById("personTransferSummary");
-  
   tbody.innerHTML = "";
-  transferSummaryEl.innerHTML = "";
-  
   let grandTotal = 0;
-  const hutangKe = {};     // Total yang harus ditransfer ke masing-masing pembayar
-  const piutangDari = {};  // Total yang harus diterima jika orang ini ikut nalangin
 
   document.getElementById("totalLabel").innerText = selectedPerson === "ALL" 
     ? "Total Pengeluaran Global" 
@@ -180,7 +170,6 @@ function renderTable(selectedPerson) {
   if (globalPengeluaran.length === 0) {
     tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">Belum ada catatan pengeluaran.</td></tr>`;
     document.getElementById("totalAmount").innerText = "Rp 0";
-    transferSummaryEl.classList.add("hidden");
     return;
   }
 
@@ -188,33 +177,17 @@ function renderTable(selectedPerson) {
 
   reversedData.forEach(row => {
     const nominal = Number(row.Nominal) || 0;
-    const pembayar = String(row.Pembayar || "").trim();
     const pesertaRaw = String(row.Peserta || "");
     const pesertaList = pesertaRaw.split(",").map(p => p.trim()).filter(Boolean);
 
-    if (pesertaList.length === 0) return;
-    const porsiPerOrang = nominal / pesertaList.length;
-
-    // 1. Catat piutang jika selectedPerson nalangin item yang diikuti orang lain
-    if (selectedPerson !== "ALL" && pembayar === selectedPerson) {
-      pesertaList.forEach(peserta => {
-        if (peserta !== selectedPerson) {
-          piutangDari[peserta] = (piutangDari[peserta] || 0) + porsiPerOrang;
-        }
-      });
-    }
-
-    // Filter baris tabel: lewati jika selectedPerson tidak ikut dalam item ini
     if (selectedPerson !== "ALL" && !pesertaList.includes(selectedPerson)) {
       return;
     }
 
-    // 2. Catat tanggungan transfer jika selectedPerson ditalangi oleh orang lain
-    if (selectedPerson !== "ALL" && pembayar !== selectedPerson) {
-      hutangKe[pembayar] = (hutangKe[pembayar] || 0) + porsiPerOrang;
-    }
+    const displayAmount = selectedPerson === "ALL" 
+      ? nominal 
+      : (nominal / pesertaList.length);
 
-    const displayAmount = selectedPerson === "ALL" ? nominal : porsiPerOrang;
     grandTotal += displayAmount;
 
     const tr = document.createElement("tr");
@@ -231,67 +204,16 @@ function renderTable(selectedPerson) {
           ${selectedPerson !== "ALL" && pesertaList.length > 1 ? `<span class="text-blue-600 block sm:inline sm:ml-1">(Patungan ${pesertaList.length} org dari ${formatRupiah(nominal)})</span>` : ""}
         </div>
       </td>
-      <td class="py-3 px-2 text-slate-600 align-top whitespace-nowrap">${pembayar}</td>
+      <td class="py-3 px-2 text-slate-600 align-top whitespace-nowrap">${row.Pembayar}</td>
       <td class="py-3 px-2 text-right font-semibold text-slate-800 whitespace-nowrap align-top">${formatRupiah(displayAmount)}</td>
     `;
     tbody.appendChild(tr);
   });
 
   document.getElementById("totalAmount").innerText = formatRupiah(grandTotal);
-
-  // 3. Susun tampilan list "Transfer ke :" tepat di bawah Total Beban
-  if (selectedPerson === "ALL") {
-    transferSummaryEl.classList.add("hidden");
-  } else {
-    let daftarTransfer = [];
-    let daftarTerima = [];
-
-    // Hitung selisih bersih (netting) agar tidak saling transfer bolak-balik
-    Object.entries(hutangKe).forEach(([tujuan, jumlah]) => {
-      const piutangBalik = piutangDari[tujuan] || 0;
-      const selisih = jumlah - piutangBalik;
-
-      if (selisih > 1) {
-        daftarTransfer.push(`${tujuan} = <span class="font-bold">${formatRupiah(Math.round(selisih))}</span>`);
-      }
-    });
-
-    Object.entries(piutangDari).forEach(([pengirim, jumlah]) => {
-      const hutangBalik = hutangKe[pengirim] || 0;
-      const selisih = jumlah - hutangBalik;
-
-      if (selisih > 1) {
-        daftarTerima.push(`${pengirim} = <span class="font-bold">${formatRupiah(Math.round(selisih))}</span>`);
-      }
-    });
-
-    let summaryHTML = "";
-
-    if (daftarTransfer.length > 0) {
-      summaryHTML += `<div class="font-semibold text-slate-600">Transfer ke :</div>`;
-      daftarTransfer.forEach(baris => {
-        summaryHTML += `<div class="text-rose-600">${baris}</div>`;
-      });
-    }
-
-    if (daftarTerima.length > 0) {
-      summaryHTML += `<div class="font-semibold text-slate-600 mt-1.5">Terima dari :</div>`;
-      daftarTerima.forEach(baris => {
-        summaryHTML += `<div class="text-emerald-600">${baris}</div>`;
-      });
-    }
-
-    if (summaryHTML === "") {
-      summaryHTML = `<div class="text-slate-400 italic">Status impas (tidak ada transfer)</div>`;
-    }
-
-    transferSummaryEl.innerHTML = summaryHTML;
-    transferSummaryEl.classList.remove("hidden");
-  }
 }
 
 
 // ==========================================
 // ZONA 5: SLOT FITUR EKSTENSI (MASA DEPAN)
 // ==========================================
-// Tulis fungsi fitur tambahan kamu di bawah baris ini
