@@ -89,7 +89,7 @@ function fillLoginDropdown() {
   grpAudit.label = "Audit (lihat semua)";
   const optAudit = document.createElement("option");
   optAudit.value = GENERAL_CHECK;
-  optAudit.innerText = "🔍 General Check";
+  optAudit.innerText = "General Check";
   grpAudit.appendChild(optAudit);
   sel.appendChild(grpAudit);
 
