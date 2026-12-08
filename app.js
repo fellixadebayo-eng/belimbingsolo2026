@@ -6,7 +6,6 @@ const API_URL = "https://script.google.com/macros/s/AKfycby-DG3Bg0qZ3LcMi3cYSqEK
 let globalPeserta = [];
 let globalPengeluaran = [];
 
-// Inisialisasi awal saat halaman selesai dimuat
 document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("inputTanggal").valueAsDate = new Date();
   loadData();
@@ -62,8 +61,6 @@ async function loadData() {
     setupPeopleUI();
     renderTable(document.getElementById("personFilter").value);
 
-    // [HOOK FITUR BARU]: Panggil fungsi kalkulasi tambahan di sini jika ada
-
     loadingEl.classList.add("hidden");
     tableEl.classList.remove("hidden");
   } catch (err) {
@@ -71,7 +68,6 @@ async function loadData() {
   }
 }
 
-// Event Listener: Tambah Data Baru
 document.getElementById("expenseForm").addEventListener("submit", async (e) => {
   e.preventDefault();
 
@@ -144,4 +140,80 @@ function setupPeopleUI() {
     const label = document.createElement("label");
     label.className = "flex items-center space-x-2 text-sm text-slate-700 cursor-pointer";
     label.innerHTML = `
-      <input type="checkbox" name="pesertaCheck" value="${nama}" class="rounded text-blue-600 focus:ring-blue-
+      <input type="checkbox" name="pesertaCheck" value="${nama}" class="rounded text-blue-600 focus:ring-blue-500">
+      <span>${nama}</span>
+    `;
+    checkboxContainer.appendChild(label);
+  });
+
+  if (globalPeserta.includes(currentFilter)) {
+    filterSelect.value = currentFilter;
+  }
+}
+
+document.getElementById("personFilter").addEventListener("change", (e) => {
+  renderTable(e.target.value);
+});
+
+function renderTable(selectedPerson) {
+  const tbody = document.getElementById("expenseList");
+  tbody.innerHTML = "";
+  let grandTotal = 0;
+
+  document.getElementById("totalLabel").innerText = selectedPerson === "ALL" 
+    ? "Total Pengeluaran Global" 
+    : `Total Beban ${selectedPerson}`;
+  document.getElementById("amountColHeader").innerText = selectedPerson === "ALL" 
+    ? "Total" 
+    : `Porsi ${selectedPerson}`;
+
+  if (globalPengeluaran.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">Belum ada catatan pengeluaran.</td></tr>`;
+    document.getElementById("totalAmount").innerText = "Rp 0";
+    return;
+  }
+
+  const reversedData = [...globalPengeluaran].reverse();
+
+  reversedData.forEach(row => {
+    const nominal = Number(row.Nominal) || 0;
+    const pesertaRaw = String(row.Peserta || "");
+    const pesertaList = pesertaRaw.split(",").map(p => p.trim()).filter(Boolean);
+
+    if (selectedPerson !== "ALL" && !pesertaList.includes(selectedPerson)) {
+      return;
+    }
+
+    const displayAmount = selectedPerson === "ALL" 
+      ? nominal 
+      : (nominal / pesertaList.length);
+
+    grandTotal += displayAmount;
+
+    const tr = document.createElement("tr");
+    tr.className = "hover:bg-slate-50 transition";
+    tr.innerHTML = `
+      <td class="py-3 px-2 whitespace-nowrap text-slate-500 align-top">${formatDate(row.Tanggal)}</td>
+      <td class="py-3 px-2 align-top">
+        <div class="font-medium text-slate-800">
+          ${row.Item} 
+          <span class="text-[11px] font-normal px-1.5 py-0.5 bg-slate-200 rounded text-slate-600 ml-1">${row.Kategori}</span>
+        </div>
+        <div class="text-xs text-slate-400 mt-1">
+          Peserta: ${pesertaList.join(", ")}
+          ${selectedPerson !== "ALL" && pesertaList.length > 1 ? `<span class="text-blue-600 block sm:inline sm:ml-1">(Patungan ${pesertaList.length} org dari ${formatRupiah(nominal)})</span>` : ""}
+        </div>
+      </td>
+      <td class="py-3 px-2 text-slate-600 align-top whitespace-nowrap">${row.Pembayar}</td>
+      <td class="py-3 px-2 text-right font-semibold text-slate-800 whitespace-nowrap align-top">${formatRupiah(displayAmount)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById("totalAmount").innerText = formatRupiah(grandTotal);
+}
+
+
+// ==========================================
+// ZONA 5: SLOT FITUR EKSTENSI (MASA DEPAN)
+// ==========================================
