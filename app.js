@@ -103,7 +103,7 @@ function enterAs(name) {
 function logoutUser() {
   const pesan =
     "Yakin mau keluar?\n\n" +
-    "⚠️ Peringatan:\n" +
+    "Peringatan:\n" +
     "• Semua centang \"Sudah TF\" di browser ini akan dihapus dan tidak bisa dikembalikan.\n" +
     "• Data transaksi di Google Sheets tetap aman (tidak terhapus).\n\n" +
     "Klik OK untuk keluar, atau Cancel untuk tetap di sini.";
