@@ -101,9 +101,21 @@ function enterAs(name) {
 }
 
 function logoutUser() {
-  if (!confirm("Yakin mau ganti pengguna? Kamu harus pilih nama lagi.")) return;
+  const pesan =
+    "Yakin mau keluar?\n\n" +
+    "⚠️ Peringatan:\n" +
+    "• Semua centang \"Sudah TF\" di browser ini akan dihapus dan tidak bisa dikembalikan.\n" +
+    "• Data transaksi di Google Sheets tetap aman (tidak terhapus).\n\n" +
+    "Klik OK untuk keluar, atau Cancel untuk tetap di sini.";
+
+  if (!confirm(pesan)) return;
+
   setCurrentUser(null);
   showAllTransfer = false;
+
+  // Hapus status centang "sudah TF" yang tersimpan di browser ini
+  try { localStorage.removeItem(PAID_STORAGE_KEY); } catch (e) {}
+
   document.getElementById("loginNameSelect").value = "";
   document.getElementById("formSection").classList.add("hidden");
   showGate();
@@ -373,9 +385,17 @@ function savePaid(obj) {
 }
 const paidKey = (g) => `${g.dari}>${g.ke}|${g.total}`;
 
-function rincianBlock(namaLawan, g, warna, paid, labelCek) {
+// allowCheck = tampilkan checkbox? (true hanya di view pribadi)
+function rincianBlock(namaLawan, g, warna, paid, labelCek, allowCheck) {
   const key = paidKey(g);
-  const done = !!paid[key];
+  const done = allowCheck && !!paid[key];
+
+  const checkboxHtml = allowCheck ? `
+    <label class="flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer select-none">
+      <input type="checkbox" class="tf-check rounded text-green-600 focus:ring-green-500" data-paykey="${escapeHtml(key)}" ${done ? "checked" : ""}>
+      <span>${labelCek}</span>
+    </label>` : "";
+
   const rows = g.items.map(it => `
     <div class="flex justify-between gap-3 text-xs text-slate-500 py-0.5">
       <span>${escapeHtml(it.item)}</span>
@@ -386,10 +406,7 @@ function rincianBlock(namaLawan, g, warna, paid, labelCek) {
     <div class="tf-block py-3 ${done ? "tf-done" : ""}">
       <div class="flex items-center justify-between gap-3 mb-1">
         <div class="tf-name text-sm font-semibold text-slate-800">${escapeHtml(namaLawan)}</div>
-        <label class="flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer select-none">
-          <input type="checkbox" class="tf-check rounded text-green-600 focus:ring-green-500" data-paykey="${escapeHtml(key)}" ${done ? "checked" : ""}>
-          <span>${labelCek}</span>
-        </label>
+        ${checkboxHtml}
       </div>
       ${rows}
       <div class="flex justify-between gap-3 text-sm font-bold mt-1.5 pt-1.5 border-t border-slate-100">
@@ -399,11 +416,13 @@ function rincianBlock(namaLawan, g, warna, paid, labelCek) {
     </div>`;
 }
 
-function sectionBlock(nama, jenis, judul, groups, sisi, warna, labelCek, paid) {
+function sectionBlock(nama, jenis, judul, groups, sisi, warna, labelCek, paid, allowCheck) {
   const skey = `${nama}|${jenis}`;
   const isOpen = openSections[skey] !== false;
   const total = groups.reduce((s, g) => s + g.total, 0);
-  const rows = groups.map(g => rincianBlock(sisi === "ke" ? g.ke : g.dari, g, warna, paid, labelCek)).join("");
+  const rows = groups
+    .map(g => rincianBlock(sisi === "ke" ? g.ke : g.dari, g, warna, paid, labelCek, allowCheck))
+    .join("");
 
   return `
     <details class="mt-4" data-skey="${escapeHtml(skey)}" ${isOpen ? "open" : ""}>
@@ -420,15 +439,15 @@ function sectionBlock(nama, jenis, judul, groups, sisi, warna, labelCek, paid) {
     </details>`;
 }
 
-function personCard(nama, porsi, groups, paid) {
+function personCard(nama, porsi, groups, paid, allowCheck) {
   const keluar = groups.filter(g => g.dari === nama);
   const masuk = groups.filter(g => g.ke === nama);
 
   const border = keluar.length ? "border-red-200" : masuk.length ? "border-green-200" : "border-slate-200";
 
   let body = "";
-  if (keluar.length) body += sectionBlock(nama, "keluar", "Transfer ke :", keluar, "ke", "text-red-600", "Sudah tf", paid);
-  if (masuk.length) body += sectionBlock(nama, "masuk", "Terima dari :", masuk, "dari", "text-green-600", "Sudah terima", paid);
+  if (keluar.length) body += sectionBlock(nama, "keluar", "Transfer ke :", keluar, "ke", "text-red-600", "Sudah tf", paid, allowCheck);
+  if (masuk.length) body += sectionBlock(nama, "masuk", "Terima dari :", masuk, "dari", "text-green-600", "Sudah terima", paid, allowCheck);
   if (!keluar.length && !masuk.length) {
     body = `<p class="mt-4 text-sm text-slate-400">Tidak ada transfer.</p>`;
   }
@@ -449,6 +468,12 @@ function personCard(nama, porsi, groups, paid) {
 function refreshProgress() {
   document.querySelectorAll("#transferSummary details[data-skey]").forEach(d => {
     const checks = d.querySelectorAll(".tf-check");
+    if (checks.length === 0) {
+      // Tidak ada checkbox di section ini (mode audit) — kosongkan teks progress
+      const el = d.querySelector(".tf-progress");
+      if (el) el.textContent = "";
+      return;
+    }
     const done = Array.from(checks).filter(c => c.checked).length;
     const el = d.querySelector(".tf-progress");
     if (!el) return;
@@ -469,13 +494,19 @@ function renderTransfer() {
 
   renderTidakDihitung();
 
-  // Default: kartu user sendiri. Kalau tombol "Lihat semua" aktif: kartu semua orang (urut nama).
+  // Default: kartu user sendiri (boleh dicentang).
+  // Tombol "Lihat semua orang": kartu semua orang (tanpa checkbox).
   const names = showAllTransfer ? Object.keys(porsiMap).sort() : [me];
-  summary.innerHTML = names.map(n => personCard(n, porsiMap[n] || 0, groups, paid)).join("");
+  const allowCheck = !showAllTransfer;
+
+  summary.innerHTML = names
+    .map(n => personCard(n, porsiMap[n] || 0, groups, paid, allowCheck))
+    .join("");
   refreshProgress();
 
-  // Update label header & tombol
-  document.getElementById("currentUserTransferLabel").innerText = showAllTransfer ? "Semua orang" : me;
+  // Label header & tombol
+  document.getElementById("currentUserTransferLabel").innerText =
+    showAllTransfer ? "Semua orang (lihat saja)" : me;
 
   const btn = document.getElementById("btnToggleShowAllTransfer");
   if (btn) {
