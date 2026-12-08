@@ -59,7 +59,9 @@ async function loadData() {
     globalPengeluaran = data.pengeluaran || [];
 
     setupPeopleUI();
+    setupMeSelect();
     renderTable(document.getElementById("personFilter").value);
+    renderTransfer();
 
     loadingEl.classList.add("hidden");
     tableEl.classList.remove("hidden");
@@ -217,3 +219,147 @@ function renderTable(selectedPerson) {
 // ==========================================
 // ZONA 5: SLOT FITUR EKSTENSI (MASA DEPAN)
 // ==========================================
+
+// ---------- FITUR: REKAP TRANSFER (SETTLEMENT) ----------
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+}[c]));
+
+function switchTab(tab) {
+  const isRincian = tab === "rincian";
+  document.getElementById("tabRincian").classList.toggle("hidden", !isRincian);
+  document.getElementById("tabTransfer").classList.toggle("hidden", isRincian);
+  document.getElementById("tabBtnRincian").classList.toggle("tab-active", isRincian);
+  document.getElementById("tabBtnTransfer").classList.toggle("tab-active", !isRincian);
+}
+
+// Saldo positif = harus menerima, negatif = harus membayar
+function hitungSaldo() {
+  const saldo = {};
+  globalPeserta.forEach(n => saldo[n] = 0);
+
+  globalPengeluaran.forEach(row => {
+    const nominal = Number(row.Nominal) || 0;
+    const pembayar = String(row.Pembayar || "").trim();
+    const pesertaList = String(row.Peserta || "").split(",").map(p => p.trim()).filter(Boolean);
+    if (!nominal || pesertaList.length === 0) return;
+
+    const porsi = nominal / pesertaList.length;
+    if (pembayar) saldo[pembayar] = (saldo[pembayar] || 0) + nominal;
+    pesertaList.forEach(p => saldo[p] = (saldo[p] || 0) - porsi);
+  });
+
+  Object.keys(saldo).forEach(n => saldo[n] = Math.round(saldo[n]));
+  return saldo;
+}
+
+// Greedy: pasangkan orang yang paling berutang dengan yang paling dipiutangi
+function hitungTransfer(saldo) {
+  const debtors = [];
+  const creditors = [];
+  Object.entries(saldo).forEach(([nama, v]) => {
+    if (v < 0) debtors.push({ nama, jumlah: -v });
+    else if (v > 0) creditors.push({ nama, jumlah: v });
+  });
+  debtors.sort((a, b) => b.jumlah - a.jumlah);
+  creditors.sort((a, b) => b.jumlah - a.jumlah);
+
+  const transfers = [];
+  let i = 0, j = 0;
+  while (i < debtors.length && j < creditors.length) {
+    const jumlah = Math.min(debtors[i].jumlah, creditors[j].jumlah);
+    if (jumlah > 0) transfers.push({ dari: debtors[i].nama, ke: creditors[j].nama, jumlah });
+    debtors[i].jumlah -= jumlah;
+    creditors[j].jumlah -= jumlah;
+    if (debtors[i].jumlah === 0) i++;
+    if (creditors[j].jumlah === 0) j++;
+  }
+  return transfers;
+}
+
+function setupMeSelect() {
+  const sel = document.getElementById("meSelect");
+  const current = sel.value;
+  sel.innerHTML = '<option value="ALL">Lihat semua orang</option>';
+  globalPeserta.forEach(nama => {
+    const opt = document.createElement("option");
+    opt.value = nama;
+    opt.innerText = nama;
+    sel.appendChild(opt);
+  });
+  if (globalPeserta.includes(current)) sel.value = current;
+}
+
+document.getElementById("meSelect").addEventListener("change", renderTransfer);
+
+function transferRow(t, me) {
+  const dariLabel = t.dari === me ? "Kamu" : escapeHtml(t.dari);
+  const keLabel = t.ke === me ? "kamu" : escapeHtml(t.ke);
+  return `
+    <div class="flex items-center justify-between py-3 gap-3">
+      <div class="text-sm text-slate-700">
+        <span class="font-semibold">${dariLabel}</span>
+        <span class="text-slate-400 mx-1">&rarr;</span>
+        <span class="font-semibold">${keLabel}</span>
+      </div>
+      <div class="font-bold text-slate-900 whitespace-nowrap">${formatRupiah(t.jumlah)}</div>
+    </div>`;
+}
+
+function renderTransfer() {
+  const me = document.getElementById("meSelect").value;
+  const summary = document.getElementById("transferSummary");
+  const balanceList = document.getElementById("balanceList");
+
+  const saldo = hitungSaldo();
+  const transfers = hitungTransfer(saldo);
+
+  // Saldo per orang
+  const names = Object.keys(saldo);
+  balanceList.innerHTML = names.length === 0
+    ? '<p class="py-3 text-slate-400">Belum ada data.</p>'
+    : names.map(n => {
+        const v = saldo[n];
+        const warna = v > 0 ? "text-green-600" : v < 0 ? "text-red-600" : "text-slate-400";
+        const teks = v > 0 ? `Terima ${formatRupiah(v)}` : v < 0 ? `Bayar ${formatRupiah(-v)}` : "Impas";
+        return `<div class="flex justify-between py-2.5"><span class="text-slate-700">${escapeHtml(n)}</span><span class="font-semibold ${warna}">${teks}</span></div>`;
+      }).join("");
+
+  // Daftar transfer
+  if (transfers.length === 0) {
+    summary.innerHTML = `<div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 text-center text-slate-500 text-sm">Semua sudah impas, tidak ada yang perlu transfer.</div>`;
+    return;
+  }
+
+  const card = (judul, rows, warnaBorder) => `
+    <div class="bg-white p-6 rounded-xl shadow-sm border ${warnaBorder}">
+      <h2 class="text-sm font-bold text-slate-800 mb-1">${judul}</h2>
+      <div class="divide-y divide-slate-100">${rows}</div>
+    </div>`;
+
+  if (me === "ALL") {
+    summary.innerHTML = card(
+      "Daftar transfer",
+      transfers.map(t => transferRow(t, null)).join(""),
+      "border-slate-200"
+    );
+    return;
+  }
+
+  const harusBayar = transfers.filter(t => t.dari === me);
+  const akanTerima = transfers.filter(t => t.ke === me);
+  let html = "";
+
+  if (harusBayar.length) {
+    const total = harusBayar.reduce((s, t) => s + t.jumlah, 0);
+    html += card(`Kamu harus transfer (total ${formatRupiah(total)})`, harusBayar.map(t => transferRow(t, me)).join(""), "border-red-200");
+  }
+  if (akanTerima.length) {
+    const total = akanTerima.reduce((s, t) => s + t.jumlah, 0);
+    html += card(`Kamu akan menerima (total ${formatRupiah(total)})`, akanTerima.map(t => transferRow(t, me)).join(""), "border-green-200");
+  }
+  if (!html) {
+    html = `<div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 text-center text-slate-500 text-sm">Kamu sudah impas, tidak perlu transfer ke siapa pun.</div>`;
+  }
+  summary.innerHTML = html;
+}
