@@ -35,7 +35,7 @@
 
   <div id="appContent" class="hidden max-w-3xl mx-auto space-y-6">
 
-    <header class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+  <header class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
         <h1 class="text-2xl font-bold text-slate-900">Catatan Pengeluaran Surakarta</h1>
         <p class="text-sm text-slate-500">
@@ -43,18 +43,15 @@
           · <button onclick="logoutUser()" class="text-blue-600 hover:underline">Ganti</button>
         </p>
       </div>
-      <div class="flex gap-2">
-        <button onclick="toggleForm()" id="btnToggleForm" class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg text-sm transition shadow-sm">
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="toggleDarkMode()" id="btnDarkMode" title="Ganti Mode Terang/Gelap"
+          class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-3.5 py-2.5 rounded-lg text-sm transition border border-slate-200">
+          🌙
+        </button>
+        <button type="button" onclick="toggleForm()" id="btnToggleForm"
+          class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg text-sm transition shadow-sm whitespace-nowrap">
           + Catat Pengeluaran
         </button>
-        <div class="flex gap-2">
-        <button onclick="toggleDarkMode()" id="btnDarkMode" title="Ganti Mode Terang/Gelap"
-          class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-3 py-2.5 rounded-lg text-sm transition border border-slate-200">
-        </button>
-        <button onclick="toggleForm()" id="btnToggleForm" class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg text-sm transition shadow-sm">
-          + Catat Pengeluaran
-        </button>
-      </div>
       </div>
     </header>
 
