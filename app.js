@@ -20,7 +20,10 @@ document.addEventListener("DOMContentLoaded", () => {
     enterAs(name);
   });
 
-  document.getElementById("rundownForm").addEventListener("submit", submitRundownForm);
+  const rundownForm = document.getElementById("rundownForm");
+  if (rundownForm) {
+    rundownForm.addEventListener("submit", submitRundownForm);
+  }
 
   loadData();
 });
@@ -325,7 +328,9 @@ function safeUrl(u) {
 
 function renderRundown() {
   const el = document.getElementById("rundownList");
-  if (!globalRundown.length) {
+  if (!el) return;
+
+  if (!globalRundown || globalRundown.length === 0) {
     el.innerHTML = `<p class="text-center py-8 text-slate-400 text-sm">Belum ada rundown. Klik "+ Tambah Agenda" untuk mulai.</p>`;
     return;
   }
@@ -336,6 +341,7 @@ function renderRundown() {
 
   el.innerHTML = sorted.map(r => {
     const mapsUrl = safeUrl(r.maps);
+    const teksAgenda = r.agenda || r.tujuan || "-";
     return `
       <div class="flex flex-col sm:flex-row sm:items-center gap-2 p-3 bg-slate-50 rounded-lg border border-slate-200">
         <div class="flex items-center gap-2 text-sm whitespace-nowrap shrink-0">
@@ -344,7 +350,7 @@ function renderRundown() {
           <span class="text-slate-600">${escapeHtml(r.selesai || "--:--")}</span>
         </div>
         <div class="flex-1 min-w-0">
-          <div class="font-medium text-slate-800 text-sm break-words">${escapeHtml(r.agenda || "-")}</div>
+          <div class="font-medium text-slate-800 text-sm break-words">${escapeHtml(teksAgenda)}</div>
           ${mapsUrl ? `<a href="${escapeHtml(mapsUrl)}" target="_blank" rel="noopener noreferrer" class="text-xs text-blue-600 hover:underline">Buka di Maps ↗</a>` : ""}
         </div>
         <div class="flex gap-3 text-xs shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-200">
@@ -358,23 +364,34 @@ function renderRundown() {
 
 function openRundownForm() {
   resetRundownForm();
-  document.getElementById("rundownForm").classList.remove("hidden");
-  document.getElementById("rundownMulai").focus();
+  const form = document.getElementById("rundownForm");
+  if (form) form.classList.remove("hidden");
+  const inputMulai = document.getElementById("rundownMulai");
+  if (inputMulai) inputMulai.focus();
 }
 
 function closeRundownForm() {
-  document.getElementById("rundownForm").classList.add("hidden");
+  const form = document.getElementById("rundownForm");
+  if (form) form.classList.add("hidden");
   resetRundownForm();
 }
 
 function resetRundownForm() {
-  document.getElementById("rundownRow").value = "";
-  document.getElementById("rundownMulai").value = "";
-  document.getElementById("rundownSelesai").value = "";
-  document.getElementById("rundownAgenda").value = "";
-  document.getElementById("rundownMaps").value = "";
-  document.getElementById("rundownFormTitle").innerText = "Tambah Agenda Baru";
-  document.getElementById("btnRundownSubmit").innerText = "Simpan Agenda";
+  const elRow = document.getElementById("rundownRow");
+  const elMulai = document.getElementById("rundownMulai");
+  const elSelesai = document.getElementById("rundownSelesai");
+  const elAgenda = document.getElementById("rundownAgenda");
+  const elMaps = document.getElementById("rundownMaps");
+  const elTitle = document.getElementById("rundownFormTitle");
+  const elBtn = document.getElementById("btnRundownSubmit");
+
+  if (elRow) elRow.value = "";
+  if (elMulai) elMulai.value = "";
+  if (elSelesai) elSelesai.value = "";
+  if (elAgenda) elAgenda.value = "";
+  if (elMaps) elMaps.value = "";
+  if (elTitle) elTitle.innerText = "Tambah Agenda Baru";
+  if (elBtn) elBtn.innerText = "Simpan Agenda";
 }
 
 function editRundown(rowNum) {
@@ -384,7 +401,7 @@ function editRundown(rowNum) {
   document.getElementById("rundownRow").value = item._row;
   document.getElementById("rundownMulai").value = item.mulai || "";
   document.getElementById("rundownSelesai").value = item.selesai || "";
-  document.getElementById("rundownAgenda").value = item.agenda || "";
+  document.getElementById("rundownAgenda").value = item.agenda || item.tujuan || "";
   document.getElementById("rundownMaps").value = item.maps || "";
   document.getElementById("rundownFormTitle").innerText = "Edit Agenda";
   document.getElementById("btnRundownSubmit").innerText = "Update Agenda";
@@ -396,7 +413,8 @@ function editRundown(rowNum) {
 async function hapusRundown(rowNum) {
   const item = globalRundown.find(r => Number(r._row) === Number(rowNum));
   if (!item) return;
-  if (!confirm(`Hapus "${item.agenda}" dari rundown?`)) return;
+  const teksAgenda = item.agenda || item.tujuan || "agenda ini";
+  if (!confirm(`Hapus "${teksAgenda}" dari rundown?`)) return;
 
   try {
     const res = await fetch(API_URL, {
