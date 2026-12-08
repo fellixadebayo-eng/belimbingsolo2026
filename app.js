@@ -326,6 +326,12 @@ function safeUrl(u) {
   return /^https?:\/\//i.test(s) ? s : "";
 }
 
+function toMenit(jamStr) {
+  const bagian = String(jamStr || "").split(":");
+  if (bagian.length < 2) return null;
+  return (Number(bagian[0]) * 60) + Number(bagian[1]);
+}
+
 function renderRundown() {
   const el = document.getElementById("rundownList");
   if (!el) return;
@@ -339,18 +345,36 @@ function renderRundown() {
     String(a.mulai || "").localeCompare(String(b.mulai || ""))
   );
 
-  el.innerHTML = sorted.map(r => {
+  el.innerHTML = sorted.map((r, idx) => {
     const mapsUrl = safeUrl(r.maps);
     const teksAgenda = r.agenda || r.tujuan || "-";
+
+    const m1 = toMenit(r.mulai);
+    const s1 = toMenit(r.selesai);
+    const bentrok = (m1 !== null && s1 !== null) && sorted.some((lain, idxLain) => {
+      if (idx === idxLain) return false;
+      const m2 = toMenit(lain.mulai);
+      const s2 = toMenit(lain.selesai);
+      if (m2 === null || s2 === null) return false;
+      return m1 < s2 && s1 > m2;
+    });
+
+    const cardStyle = bentrok 
+      ? "bg-amber-50 border-amber-300" 
+      : "bg-slate-50 border-slate-200";
+
     return `
-      <div class="flex flex-col sm:flex-row sm:items-center gap-2 p-3 bg-slate-50 rounded-lg border border-slate-200">
+      <div class="flex flex-col sm:flex-row sm:items-center gap-2 p-3 rounded-lg border ${cardStyle}">
         <div class="flex items-center gap-2 text-sm whitespace-nowrap shrink-0">
-          <span class="font-bold text-blue-600">${escapeHtml(r.mulai || "--:--")}</span>
+          <span class="font-bold ${bentrok ? "text-amber-700" : "text-blue-600"}">${escapeHtml(r.mulai || "--:--")}</span>
           <span class="text-slate-400">→</span>
           <span class="text-slate-600">${escapeHtml(r.selesai || "--:--")}</span>
         </div>
         <div class="flex-1 min-w-0">
-          <div class="font-medium text-slate-800 text-sm break-words">${escapeHtml(teksAgenda)}</div>
+          <div class="font-medium text-slate-800 text-sm break-words">
+            ${escapeHtml(teksAgenda)}
+            ${bentrok ? `<span class="text-[10px] font-bold uppercase bg-amber-200 text-amber-800 px-1.5 py-0.5 rounded ml-1">Waktu Bentrok</span>` : ""}
+          </div>
           ${mapsUrl ? `<a href="${escapeHtml(mapsUrl)}" target="_blank" rel="noopener noreferrer" class="text-xs text-blue-600 hover:underline">Buka di Maps ↗</a>` : ""}
         </div>
         <div class="flex gap-3 text-xs shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-200">
