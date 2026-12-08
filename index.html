@@ -100,7 +100,13 @@
     <!-- ========================================== -->
     <!-- ZONA 4: DASHBOARD FILTER & TABEL RINCIAN   -->
     <!-- ========================================== -->
-    <main class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+    <!-- Navigasi Tab -->
+    <nav class="flex gap-1 bg-slate-200 p-1 rounded-xl">
+      <button id="tabBtnRincian" onclick="switchTab('rincian')" class="tab-btn tab-active flex-1 py-2.5 text-sm font-medium rounded-lg transition">Rincian</button>
+      <button id="tabBtnTransfer" onclick="switchTab('transfer')" class="tab-btn flex-1 py-2.5 text-sm font-medium rounded-lg transition">Rekap Transfer</button>
+    </nav>
+
+    <main id="tabRincian" class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 bg-slate-50 p-4 rounded-lg border border-slate-200">
         <div>
           <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Filter Tampilan</label>
@@ -132,6 +138,26 @@
         </table>
       </div>
     </main>
+
+    <!-- ========================================== -->
+    <!-- TAB: REKAP TRANSFER (SIAPA TF KE SIAPA)    -->
+    <!-- ========================================== -->
+    <section id="tabTransfer" class="hidden fade-in space-y-4">
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Saya adalah</label>
+        <select id="meSelect" class="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-sm font-medium focus:outline-none focus:border-blue-500">
+          <option value="ALL">Lihat semua orang</option>
+        </select>
+        <p class="text-xs text-slate-400 mt-2">Daftar transfer sudah disederhanakan supaya jumlah transfernya sesedikit mungkin.</p>
+      </div>
+
+      <div id="transferSummary" class="space-y-4"></div>
+
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <h2 class="text-sm font-bold text-slate-800 mb-3">Saldo per orang</h2>
+        <div id="balanceList" class="divide-y divide-slate-100 text-sm"></div>
+      </div>
+    </section>
 
   </div>
 
