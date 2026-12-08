@@ -43,13 +43,15 @@ function selectAllPeserta() {
 // ==========================================
 // ZONA 3: KOMUNIKASI API (GET & POST)
 // ==========================================
-async function loadData() {
+async function loadData(silent = false) {
   const loadingEl = document.getElementById("loading");
   const tableEl = document.getElementById("tableContainer");
 
-  loadingEl.innerText = "Mengambil data terbaru dari Google Sheets...";
-  loadingEl.classList.remove("hidden");
-  tableEl.classList.add("hidden");
+  if (!silent) {
+    loadingEl.innerText = "Mengambil data terbaru dari Google Sheets...";
+    loadingEl.classList.remove("hidden");
+    tableEl.classList.add("hidden");
+  }
 
   try {
     const res = await fetch(API_URL);
@@ -66,7 +68,8 @@ async function loadData() {
     loadingEl.classList.add("hidden");
     tableEl.classList.remove("hidden");
   } catch (err) {
-    loadingEl.innerText = "Gagal memuat data. Pastikan URL API sudah benar.";
+    console.error(err);
+    if (!silent) loadingEl.innerText = "Gagal memuat data. Pastikan URL API sudah benar.";
   }
 }
 
@@ -92,7 +95,9 @@ document.getElementById("expenseForm").addEventListener("submit", async (e) => {
     Kategori: document.getElementById("inputKategori").value,
     Nominal: document.getElementById("inputNominal").value,
     Pembayar: document.getElementById("inputPembayar").value,
-    Peserta: selectedPeserta.join(", ")
+    Peserta: selectedPeserta.join(", "),
+    Lunas: document.getElementById("inputLunas").checked ? "y" : "n",
+    Traktir: document.getElementById("inputTraktir").checked ? "y" : "n"
   };
 
   try {
@@ -170,7 +175,7 @@ function renderTable(selectedPerson) {
     : `Porsi ${selectedPerson}`;
 
   if (globalPengeluaran.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">Belum ada catatan pengeluaran.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada catatan pengeluaran.</td></tr>`;
     document.getElementById("totalAmount").innerText = "Rp 0";
     return;
   }
@@ -179,18 +184,36 @@ function renderTable(selectedPerson) {
 
   reversedData.forEach(row => {
     const nominal = Number(row.Nominal) || 0;
-    const pesertaRaw = String(row.Peserta || "");
-    const pesertaList = pesertaRaw.split(",").map(p => p.trim()).filter(Boolean);
+    const pesertaList = parsePeserta(row);
+    const pembayar = String(row.Pembayar || "").trim();
+    const lunas = isYes(row.Lunas);
+    const traktir = isYes(row.Traktir);
 
-    if (selectedPerson !== "ALL" && !pesertaList.includes(selectedPerson)) {
+    if (selectedPerson !== "ALL" && !pesertaList.includes(selectedPerson) && !(traktir && pembayar === selectedPerson)) {
       return;
     }
 
     const displayAmount = selectedPerson === "ALL" 
       ? nominal 
-      : (nominal / pesertaList.length);
+      : porsiOrang(row, selectedPerson);
 
     grandTotal += displayAmount;
+
+    let catatan = "";
+    if (traktir) {
+      const teks = selectedPerson === "ALL" || selectedPerson === pembayar
+        ? `Traktir oleh ${pembayar}`
+        : `Ditraktir ${pembayar}`;
+      catatan = `<span class="text-amber-600 block sm:inline sm:ml-1">(${escapeHtml(teks)})</span>`;
+    } else if (selectedPerson !== "ALL" && pesertaList.length > 1) {
+      catatan = `<span class="text-blue-600 block sm:inline sm:ml-1">(Patungan ${pesertaList.length} org dari ${formatRupiah(nominal)})</span>`;
+    }
+
+    const disabled = row._row ? "" : "disabled title=\"Perbarui Apps Script dulu\"";
+    const toggleCell = (field, checked) => `
+      <td class="py-3 px-2 text-center align-top">
+        <input type="checkbox" class="row-toggle rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer" data-row="${row._row || ""}" data-field="${field}" ${checked ? "checked" : ""} ${disabled}>
+      </td>`;
 
     const tr = document.createElement("tr");
     tr.className = "hover:bg-slate-50 transition";
@@ -198,15 +221,17 @@ function renderTable(selectedPerson) {
       <td class="py-3 px-2 whitespace-nowrap text-slate-500 align-top">${formatDate(row.Tanggal)}</td>
       <td class="py-3 px-2 align-top">
         <div class="font-medium text-slate-800">
-          ${row.Item} 
-          <span class="text-[11px] font-normal px-1.5 py-0.5 bg-slate-200 rounded text-slate-600 ml-1">${row.Kategori}</span>
+          ${escapeHtml(row.Item)} 
+          <span class="text-[11px] font-normal px-1.5 py-0.5 bg-slate-200 rounded text-slate-600 ml-1">${escapeHtml(row.Kategori)}</span>
         </div>
         <div class="text-xs text-slate-400 mt-1">
-          Peserta: ${pesertaList.join(", ")}
-          ${selectedPerson !== "ALL" && pesertaList.length > 1 ? `<span class="text-blue-600 block sm:inline sm:ml-1">(Patungan ${pesertaList.length} org dari ${formatRupiah(nominal)})</span>` : ""}
+          Peserta: ${escapeHtml(pesertaList.join(", "))}
+          ${catatan}
         </div>
       </td>
-      <td class="py-3 px-2 text-slate-600 align-top whitespace-nowrap">${row.Pembayar}</td>
+      <td class="py-3 px-2 text-slate-600 align-top whitespace-nowrap">${escapeHtml(row.Pembayar)}</td>
+      ${toggleCell("Lunas", lunas)}
+      ${toggleCell("Traktir", traktir)}
       <td class="py-3 px-2 text-right font-semibold text-slate-800 whitespace-nowrap align-top">${formatRupiah(displayAmount)}</td>
     `;
     tbody.appendChild(tr);
@@ -243,6 +268,7 @@ function hitungUtang() {
     const pembayar = String(row.Pembayar || "").trim();
     const pesertaList = String(row.Peserta || "").split(",").map(p => p.trim()).filter(Boolean);
     if (!nominal || !pembayar || pesertaList.length === 0) return;
+    if (isYes(row.Lunas) || isYes(row.Traktir)) return; // sudah lunas / ditraktir: bukan utang
 
     const porsi = Math.round(nominal / pesertaList.length);
     pesertaList.forEach(p => {
@@ -279,10 +305,10 @@ function hitungPorsiPribadi() {
 
   globalPengeluaran.forEach(row => {
     const nominal = Number(row.Nominal) || 0;
-    const pesertaList = String(row.Peserta || "").split(",").map(p => p.trim()).filter(Boolean);
-    if (!nominal || pesertaList.length === 0) return;
-    const porsi = nominal / pesertaList.length;
-    pesertaList.forEach(p => porsiMap[p] = (porsiMap[p] || 0) + porsi);
+    if (!nominal) return;
+    const pembayar = String(row.Pembayar || "").trim();
+    const names = new Set([...parsePeserta(row), pembayar].filter(Boolean));
+    names.forEach(n => porsiMap[n] = (porsiMap[n] || 0) + porsiOrang(row, n));
   });
 
   Object.keys(porsiMap).forEach(n => porsiMap[n] = Math.round(porsiMap[n]));
@@ -396,6 +422,8 @@ function renderTransfer() {
   const groups = hitungUtang();
   const paid = loadPaid();
 
+  renderTidakDihitung();
+
   const names = me === "ALL" ? Object.keys(porsiMap) : [me];
   if (names.length === 0) {
     summary.innerHTML = `<div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 text-center text-slate-400 text-sm">Belum ada data.</div>`;
@@ -426,7 +454,103 @@ document.getElementById("transferSummary").addEventListener("change", (e) => {
 });
 
 // Ingat bagian mana yang dibuka/ditutup (event toggle tidak bubbling, jadi pakai capture)
-document.getElementById("transferSummary").addEventListener("toggle", (e) => {
+document.getElementById("tabTransfer").addEventListener("toggle", (e) => {
   const d = e.target;
   if (d && d.dataset && d.dataset.skey) openSections[d.dataset.skey] = d.open;
 }, true);
+
+
+// ---------- LUNAS & TRAKTIR ----------
+function isYes(v) {
+  if (v === true) return true;
+  return ["y", "ya", "yes", "true", "1"].includes(String(v === undefined || v === null ? "" : v).trim().toLowerCase());
+}
+
+function parsePeserta(row) {
+  return String(row.Peserta || "").split(",").map(p => p.trim()).filter(Boolean);
+}
+
+// Bagian yang ditanggung 'nama' dari satu pengeluaran.
+// Traktir: pembayar menanggung semuanya, peserta lain Rp 0.
+function porsiOrang(row, nama) {
+  const nominal = Number(row.Nominal) || 0;
+  if (isYes(row.Traktir)) return nama === String(row.Pembayar || "").trim() ? nominal : 0;
+  const peserta = parsePeserta(row);
+  return peserta.includes(nama) && peserta.length ? nominal / peserta.length : 0;
+}
+
+function refreshAll() {
+  renderTable(document.getElementById("personFilter").value);
+  renderTransfer();
+}
+
+// Daftar pengeluaran yang tidak dihitung sebagai utang (tetap tercatat di total global)
+function renderTidakDihitung() {
+  const el = document.getElementById("lunasSection");
+  const list = globalPengeluaran.filter(r => isYes(r.Lunas) || isYes(r.Traktir));
+  if (list.length === 0) { el.innerHTML = ""; return; }
+
+  const isOpen = openSections["__tidakDihitung"] === true; // default tertutup
+  const total = list.reduce((s, r) => s + (Number(r.Nominal) || 0), 0);
+  const badge = (teks, warna) => `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded ${warna} ml-1">${teks}</span>`;
+
+  const rows = [...list].reverse().map(r => `
+    <div class="flex justify-between gap-3 py-2 text-sm">
+      <div class="text-slate-700">
+        ${escapeHtml(r.Item)}
+        ${isYes(r.Lunas) ? badge("Lunas", "bg-green-100 text-green-700") : ""}
+        ${isYes(r.Traktir) ? badge("Traktir", "bg-amber-100 text-amber-700") : ""}
+        <div class="text-xs text-slate-400">Dibayar ${escapeHtml(r.Pembayar)}</div>
+      </div>
+      <div class="text-slate-500 whitespace-nowrap">${formatRupiah(Number(r.Nominal) || 0)}</div>
+    </div>`).join("");
+
+  el.innerHTML = `
+    <details class="bg-white p-6 rounded-xl shadow-sm border border-slate-200" data-skey="__tidakDihitung" ${isOpen ? "open" : ""}>
+      <summary class="tf-summary flex items-center justify-between gap-3 cursor-pointer select-none">
+        <span class="flex items-center gap-2 text-xs font-semibold uppercase text-slate-500">
+          <span class="tf-chevron">&#9656;</span>Tidak dihitung sebagai utang (${list.length})
+        </span>
+        <span class="text-sm font-bold text-slate-900">${formatRupiah(total)}</span>
+      </summary>
+      <p class="text-xs text-slate-400 mt-2">Sudah lunas atau ditraktir. Tetap masuk total pengeluaran global.</p>
+      <div class="divide-y divide-slate-100 mt-1">${rows}</div>
+    </details>`;
+}
+
+// Centang Lunas / Traktir di tabel: langsung tampil, lalu disimpan ke Google Sheets
+let pendingUpdates = 0;
+
+document.getElementById("expenseList").addEventListener("change", async (e) => {
+  const cb = e.target;
+  if (!cb.classList || !cb.classList.contains("row-toggle")) return;
+
+  const rowNum = Number(cb.dataset.row);
+  const field = cb.dataset.field;
+  const row = globalPengeluaran.find(r => r._row === rowNum);
+  if (!row) return;
+
+  const lama = row[field];
+  const baru = cb.checked ? "y" : "n";
+  row[field] = baru;
+  refreshAll();
+
+  pendingUpdates++;
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "update", _row: rowNum, Item: row.Item, Nominal: row.Nominal, [field]: baru })
+    });
+    let hasil = null;
+    try { hasil = await res.json(); } catch (_) { /* respons tidak terbaca: dianggap berhasil, dicek lewat muat ulang */ }
+    if (hasil && hasil.status === "error") throw new Error(hasil.message);
+  } catch (err) {
+    row[field] = lama;
+    refreshAll();
+    alert("Gagal menyimpan perubahan: " + (err.message || err));
+  } finally {
+    pendingUpdates--;
+    if (pendingUpdates === 0) loadData(true); // sinkron ulang dengan sheet tanpa layar loading
+  }
+});
