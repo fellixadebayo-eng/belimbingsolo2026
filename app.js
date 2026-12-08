@@ -7,7 +7,8 @@ const CURRENT_USER_KEY = "dolan_current_user_v1";
 
 let globalPeserta = [];
 let globalPengeluaran = [];
-let showAllTransfer = false; // toggle "Lihat semua orang" di tab Rekap Transfer
+let globalRundown = [];
+let showAllTransfer = false;
 
 document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("inputTanggal").valueAsDate = new Date();
@@ -18,6 +19,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!name) return;
     enterAs(name);
   });
+
+  document.getElementById("rundownForm").addEventListener("submit", submitRundownForm);
 
   loadData();
 });
@@ -52,7 +55,7 @@ function selectAllPeserta() {
 
 
 // ==========================================
-// ZONA 2B: LOGIN GATE (SIAPA YANG MASUK)
+// ZONA 2B: LOGIN GATE
 // ==========================================
 function getCurrentUser() {
   try { return localStorage.getItem(CURRENT_USER_KEY) || null; } catch (e) { return null; }
@@ -62,7 +65,7 @@ function setCurrentUser(name) {
   try {
     if (name) localStorage.setItem(CURRENT_USER_KEY, name);
     else localStorage.removeItem(CURRENT_USER_KEY);
-  } catch (e) { /* private mode / storage penuh */ }
+  } catch (e) {}
 }
 
 function fillLoginDropdown() {
@@ -86,7 +89,7 @@ function showGate() {
 
 function enterAs(name) {
   setCurrentUser(name);
-  showAllTransfer = false; // reset saat masuk
+  showAllTransfer = false;
 
   document.getElementById("currentUserBadge").innerText = name;
   document.getElementById("currentUserFilterLabel").innerText = "Semua Transaksi";
@@ -98,6 +101,7 @@ function enterAs(name) {
   setupPeopleUI();
   renderTable(name);
   renderTransfer();
+  renderRundown();
 }
 
 function logoutUser() {
@@ -105,25 +109,25 @@ function logoutUser() {
     "Yakin mau keluar?\n\n" +
     "Peringatan:\n" +
     "• Semua centang \"Sudah TF\" di browser ini akan dihapus dan tidak bisa dikembalikan.\n" +
-    "• Data transaksi di Google Sheets tetap aman (tidak terhapus).\n\n" +
+    "• Data transaksi di Google Sheets tetap aman (tidak terhapus).\n" +
+    "• Rundown juga tetap aman (tersimpan di server).\n\n" +
     "Klik OK untuk keluar, atau Cancel untuk tetap di sini.";
 
   if (!confirm(pesan)) return;
 
   setCurrentUser(null);
   showAllTransfer = false;
-
-  // Hapus status centang "sudah TF" yang tersimpan di browser ini
   try { localStorage.removeItem(PAID_STORAGE_KEY); } catch (e) {}
 
   document.getElementById("loginNameSelect").value = "";
   document.getElementById("formSection").classList.add("hidden");
+  document.getElementById("rundownForm").classList.add("hidden");
   showGate();
 }
 
 
 // ==========================================
-// ZONA 3: KOMUNIKASI API (GET & POST)
+// ZONA 3: KOMUNIKASI API
 // ==========================================
 async function loadData(silent = false) {
   const loadingEl = document.getElementById("loading");
@@ -141,6 +145,7 @@ async function loadData(silent = false) {
 
     globalPeserta = data.peserta || [];
     globalPengeluaran = data.pengeluaran || [];
+    globalRundown = data.rundown || [];
 
     const savedUser = getCurrentUser();
     if (savedUser && globalPeserta.includes(savedUser)) {
@@ -209,7 +214,7 @@ document.getElementById("expenseForm").addEventListener("submit", async (e) => {
 
 
 // ==========================================
-// ZONA 4: RENDER TAMPILAN (DOM MANIPULATION)
+// ZONA 4: RENDER TAMPILAN
 // ==========================================
 function setupPeopleUI() {
   const pembayarSelect = document.getElementById("inputPembayar");
@@ -234,13 +239,11 @@ function setupPeopleUI() {
     checkboxContainer.appendChild(label);
   });
 
-  // Default pembayar = user yang login
   if (user && globalPeserta.includes(user)) {
     pembayarSelect.value = user;
   }
 }
 
-// Tab Rincian: selalu tampil SEMUA transaksi; baris milik user di-highlight biru
 function renderTable(highlightName) {
   const tbody = document.getElementById("expenseList");
   tbody.innerHTML = "";
@@ -249,7 +252,6 @@ function renderTable(highlightName) {
   document.getElementById("totalLabel").innerText = "Total Pengeluaran Global";
   document.getElementById("amountColHeader").innerText = "Total";
 
-  // Total pribadi user (beban yang dia tanggung)
   if (highlightName) {
     const personal = globalPengeluaran.reduce((s, r) => s + porsiOrang(r, highlightName), 0);
     document.getElementById("personalTotalAmount").innerText = formatRupiah(Math.round(personal));
@@ -272,7 +274,6 @@ function renderTable(highlightName) {
 
     grandTotal += nominal;
 
-    // "Ada namanya" = sebagai peserta ATAU sebagai pembayar
     const isMine = highlightName && (pesertaList.includes(highlightName) || pembayar === highlightName);
 
     let catatan = "";
@@ -315,24 +316,155 @@ function renderTable(highlightName) {
 
 
 // ==========================================
-// ZONA 5: SLOT FITUR EKSTENSI (MASA DEPAN)
+// ZONA 5: RUNDOWN
 // ==========================================
+function safeUrl(u) {
+  const s = String(u || "").trim();
+  return /^https?:\/\//i.test(s) ? s : "";
+}
 
-// ---------- FITUR: REKAP TRANSFER (SETTLEMENT) ----------
+function renderRundown() {
+  const el = document.getElementById("rundownList");
+  if (!globalRundown.length) {
+    el.innerHTML = `<p class="text-center py-8 text-slate-400 text-sm">Belum ada rundown. Klik "+ Tambah" untuk mulai.</p>`;
+    return;
+  }
+
+  const sorted = [...globalRundown].sort((a, b) =>
+    String(a.mulai || "").localeCompare(String(b.mulai || ""))
+  );
+
+  el.innerHTML = sorted.map(r => {
+    const mapsUrl = safeUrl(r.maps);
+    return `
+      <div class="flex flex-col sm:flex-row sm:items-center gap-2 p-3 bg-slate-50 rounded-lg border border-slate-200">
+        <div class="flex items-center gap-2 text-sm whitespace-nowrap shrink-0">
+          <span class="font-bold text-blue-600">${escapeHtml(r.mulai || "--:--")}</span>
+          <span class="text-slate-400">→</span>
+          <span class="text-slate-600">${escapeHtml(r.selesai || "--:--")}</span>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="font-medium text-slate-800 text-sm break-words">${escapeHtml(r.tujuan || "-")}</div>
+          ${mapsUrl ? `<a href="${escapeHtml(mapsUrl)}" target="_blank" rel="noopener noreferrer" class="text-xs text-blue-600 hover:underline">Buka di Maps ↗</a>` : ""}
+        </div>
+        <div class="flex gap-3 text-xs shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-200">
+          <button onclick="editRundown('${r.id}')" class="text-blue-600 hover:underline font-medium">Edit</button>
+          <button onclick="hapusRundown('${r.id}')" class="text-red-600 hover:underline font-medium">Hapus</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function toggleRundownForm(show) {
+  const form = document.getElementById("rundownForm");
+  const willShow = show === undefined ? form.classList.contains("hidden") : show;
+  if (willShow) {
+    form.classList.remove("hidden");
+  } else {
+    form.classList.add("hidden");
+    resetRundownForm();
+  }
+}
+
+function resetRundownForm() {
+  document.getElementById("rundownId").value = "";
+  document.getElementById("rundownMulai").value = "";
+  document.getElementById("rundownSelesai").value = "";
+  document.getElementById("rundownTujuan").value = "";
+  document.getElementById("rundownMaps").value = "";
+  document.getElementById("btnRundownSubmit").innerText = "Simpan";
+}
+
+function editRundown(id) {
+  const item = globalRundown.find(r => r.id === id);
+  if (!item) return;
+
+  document.getElementById("rundownId").value = item.id;
+  document.getElementById("rundownMulai").value = item.mulai || "";
+  document.getElementById("rundownSelesai").value = item.selesai || "";
+  document.getElementById("rundownTujuan").value = item.tujuan || "";
+  document.getElementById("rundownMaps").value = item.maps || "";
+  document.getElementById("btnRundownSubmit").innerText = "Update";
+
+  toggleRundownForm(true);
+  document.getElementById("rundownTujuan").focus();
+}
+
+async function hapusRundown(id) {
+  const item = globalRundown.find(r => r.id === id);
+  if (!item) return;
+  if (!confirm(`Hapus "${item.tujuan}" dari rundown?`)) return;
+
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "deleteRundown", id: id })
+    });
+    const result = await res.json();
+    if (result.status !== "success") throw new Error(result.message || "Gagal menghapus.");
+    await loadData(true);
+  } catch (err) {
+    alert("Gagal menghapus rundown: " + err.message);
+  }
+}
+
+async function submitRundownForm(e) {
+  e.preventDefault();
+  const btn = document.getElementById("btnRundownSubmit");
+  const id = document.getElementById("rundownId").value;
+
+  const payload = {
+    action: id ? "updateRundown" : "addRundown",
+    id: id || undefined,
+    mulai: document.getElementById("rundownMulai").value,
+    selesai: document.getElementById("rundownSelesai").value,
+    tujuan: document.getElementById("rundownTujuan").value.trim(),
+    maps: document.getElementById("rundownMaps").value.trim()
+  };
+
+  btn.disabled = true;
+  btn.innerText = "Menyimpan...";
+
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    });
+    const result = await res.json();
+    if (result.status !== "success") throw new Error(result.message || "Gagal menyimpan.");
+
+    toggleRundownForm(false);
+    await loadData(true);
+  } catch (err) {
+    alert("Gagal menyimpan rundown: " + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerText = id ? "Update" : "Simpan";
+  }
+}
+
+
+// ==========================================
+// ZONA 6: REKAP TRANSFER
+// ==========================================
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 }[c]));
 
 function switchTab(tab) {
-  const isRincian = tab === "rincian";
-  document.getElementById("tabRincian").classList.toggle("hidden", !isRincian);
-  document.getElementById("tabTransfer").classList.toggle("hidden", isRincian);
-  document.getElementById("tabBtnRincian").classList.toggle("tab-active", isRincian);
-  document.getElementById("tabBtnTransfer").classList.toggle("tab-active", !isRincian);
+  const tabs = ["rincian", "transfer", "rundown"];
+  tabs.forEach(t => {
+    const key = t.charAt(0).toUpperCase() + t.slice(1);
+    const el = document.getElementById("tab" + key);
+    const btn = document.getElementById("tabBtn" + key);
+    if (el) el.classList.toggle("hidden", t !== tab);
+    if (btn) btn.classList.toggle("tab-active", t === tab);
+  });
 }
 
-// Utang apa adanya per pengeluaran: tiap peserta (selain pembayar) berutang porsinya ke pembayar.
-// Tidak ada saling potong antar pengeluaran. Hasil dikelompokkan per pasangan dari -> ke.
 function hitungUtang() {
   const map = {};
 
@@ -356,7 +488,6 @@ function hitungUtang() {
   return Object.values(map);
 }
 
-// Total porsi pribadi tiap orang
 function hitungPorsiPribadi() {
   const porsiMap = {};
   globalPeserta.forEach(n => porsiMap[n] = 0);
@@ -373,7 +504,6 @@ function hitungPorsiPribadi() {
   return porsiMap;
 }
 
-// ---------- Status "sudah transfer" (disimpan di browser ini) ----------
 const PAID_STORAGE_KEY = "dolan_sudah_tf_v1";
 const openSections = {};
 
@@ -385,7 +515,6 @@ function savePaid(obj) {
 }
 const paidKey = (g) => `${g.dari}>${g.ke}|${g.total}`;
 
-// allowCheck = tampilkan checkbox? (true hanya di view pribadi)
 function rincianBlock(namaLawan, g, warna, paid, labelCek, allowCheck) {
   const key = paidKey(g);
   const done = allowCheck && !!paid[key];
@@ -469,7 +598,6 @@ function refreshProgress() {
   document.querySelectorAll("#transferSummary details[data-skey]").forEach(d => {
     const checks = d.querySelectorAll(".tf-check");
     if (checks.length === 0) {
-      // Tidak ada checkbox di section ini (mode audit) — kosongkan teks progress
       const el = d.querySelector(".tf-progress");
       if (el) el.textContent = "";
       return;
@@ -494,8 +622,6 @@ function renderTransfer() {
 
   renderTidakDihitung();
 
-  // Default: kartu user sendiri (boleh dicentang).
-  // Tombol "Lihat semua orang": kartu semua orang (tanpa checkbox).
   const names = showAllTransfer ? Object.keys(porsiMap).sort() : [me];
   const allowCheck = !showAllTransfer;
 
@@ -504,7 +630,6 @@ function renderTransfer() {
     .join("");
   refreshProgress();
 
-  // Label header & tombol
   document.getElementById("currentUserTransferLabel").innerText =
     showAllTransfer ? "Semua orang (lihat saja)" : me;
 
