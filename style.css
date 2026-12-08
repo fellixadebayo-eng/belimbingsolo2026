@@ -1,0 +1,35 @@
+/* ========================================== */
+/* ZONA 1: KUSTOMISASI TEMA & FONT            */
+/* ========================================== */
+:root {
+  --warna-utama: #2563eb;
+  --warna-latar: #f1f5f9;
+}
+
+body {
+  background-color: var(--warna-latar);
+  -webkit-tap-highlight-color: transparent; /* Menghilangkan kedipan biru saat di-tap di HP */
+}
+
+/* ========================================== */
+/* ZONA 2: ANIMASI & TRANSISI                 */
+/* ========================================== */
+.fade-in {
+  animation: fadeIn 0.25s ease-out forwards;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ========================================== */
+/* ZONA 3: SLOT GAYA TAMBAHAN                 */
+/* ========================================== */
+/* Tambahkan class CSS kustom baru kamu di bawah baris ini */

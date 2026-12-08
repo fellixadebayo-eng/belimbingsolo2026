@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Catatan Pengeluaran Dolan</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Memanggil file CSS kustom milikmu -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-slate-100 text-slate-800 p-4 md:p-8 font-sans">
+
+  <div class="max-w-3xl mx-auto space-y-6">
+    
+    <!-- ========================================== -->
+    <!-- ZONA 1: HEADER & TOMBOL AKSI UTAMA         -->
+    <!-- ========================================== -->
+    <header class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">Catatan Pengeluaran Dolan</h1>
+        <p class="text-sm text-slate-500">Input bareng-bareng, rincian otomatis terbagi</p>
+      </div>
+      <div class="flex gap-2">
+        <!-- [SLOT TOMBOL BARU]: Tambahkan tombol fitur lain (misal: Rekap Utang) di sebelah sini -->
+        <button onclick="toggleForm()" id="btnToggleForm" class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg text-sm transition shadow-sm">
+          + Catat Pengeluaran
+        </button>
+      </div>
+    </header>
+
+    <!-- ========================================== -->
+    <!-- ZONA 2: FORM INPUT TRANSAKSI               -->
+    <!-- ========================================== -->
+    <section id="formSection" class="hidden fade-in bg-white p-6 rounded-xl shadow-sm border border-blue-200">
+      <h2 class="text-lg font-bold mb-4 text-slate-800 border-b pb-2">Tambah Transaksi Baru</h2>
+      <form id="expenseForm" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Tanggal</label>
+            <input type="date" id="inputTanggal" required class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Kategori</label>
+            <select id="inputKategori" class="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-sm">
+              <option value="Konsumsi">Konsumsi (Makan/Minum)</option>
+              <option value="Transport">Transport (Bensin/Tol/Parkir)</option>
+              <option value="Tiket/Wisata">Tiket / Wisata</option>
+              <option value="Penginapan">Penginapan</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Nama Item / Keperluan</label>
+            <input type="text" id="inputItem" placeholder="Misal: Makan siang soto" required class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Total Harga (Angka Saja)</label>
+            <input type="number" id="inputNominal" placeholder="Misal: 90000" required min="1" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Dibayar Oleh (Yang Nalangin)</label>
+          <select id="inputPembayar" required class="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-sm">
+            <option value="">Memuat daftar nama...</option>
+          </select>
+        </div>
+
+        <div>
+          <div class="flex justify-between items-center mb-1.5">
+            <label class="block text-xs font-semibold uppercase text-slate-500">Ikut Patungan (Peserta)</label>
+            <button type="button" onclick="selectAllPeserta()" class="text-xs text-blue-600 hover:underline font-medium">Pilih Semua</button>
+          </div>
+          <div id="checkboxPesertaContainer" class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-slate-50 p-3 rounded-lg border border-slate-200">
+            <span class="text-xs text-slate-400">Memuat daftar nama...</span>
+          </div>
+        </div>
+
+        <!-- [SLOT INPUT BARU]: Tambahkan kolom input tambahan (misal: Catatan) di sini -->
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="toggleForm()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Batal</button>
+          <button type="submit" id="btnSubmit" class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-2 rounded-lg text-sm transition">
+            Simpan Data
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- ZONA 3: SLOT EKSTENSI / FITUR TAMBAHAN     -->
+    <!-- ========================================== -->
+    <section id="customFeatureSlot" class="hidden bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+      <!-- Area ini sengaja disiapkan kosong untuk fitur masa depan (misal: Kalkulator Settlement / Grafik Kategori) -->
+    </section>
+
+    <!-- ========================================== -->
+    <!-- ZONA 4: DASHBOARD FILTER & TABEL RINCIAN   -->
+    <!-- ========================================== -->
+    <main class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 bg-slate-50 p-4 rounded-lg border border-slate-200">
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Filter Tampilan</label>
+          <select id="personFilter" class="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-sm font-medium focus:outline-none focus:border-blue-500">
+            <option value="ALL">Semua Pengeluaran (Global)</option>
+          </select>
+        </div>
+        <div class="flex flex-col justify-center md:items-end">
+          <span class="text-xs font-semibold uppercase text-slate-500" id="totalLabel">Total Pengeluaran Global</span>
+          <span class="text-2xl font-bold text-blue-600" id="totalAmount">Rp 0</span>
+        </div>
+      </div>
+
+      <!-- Loading Indicator -->
+      <div id="loading" class="text-center py-8 text-slate-500 text-sm">Mengambil data terbaru dari Google Sheets...</div>
+
+      <!-- Tabel Rincian -->
+      <div class="overflow-x-auto hidden" id="tableContainer">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="border-b-2 border-slate-200 text-slate-500">
+              <th class="py-3 px-2">Tanggal</th>
+              <th class="py-3 px-2">Item & Peserta</th>
+              <th class="py-3 px-2">Dibayar</th>
+              <th class="py-3 px-2 text-right" id="amountColHeader">Total</th>
+              <th class="py-3 px-2 text-center w-10">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="expenseList" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </main>
+
+  </div>
+
+  <!-- Memanggil file JavaScript utama -->
+  <script src="app.js"></script>
+</body>
+</html>
