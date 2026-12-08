@@ -4,6 +4,7 @@
 const API_URL = "https://script.google.com/macros/s/AKfycby-DG3Bg0qZ3LcMi3cYSqEKRKhn_ME9PpOi9NqunChImcE3XbxQ1YGz1Ms3O2RI2MoF/exec";
 
 const CURRENT_USER_KEY = "dolan_current_user_v1";
+const GENERAL_CHECK = "General Check"; // nama khusus untuk audit (lihat semua)
 
 let globalPeserta = [];
 let globalPengeluaran = [];
@@ -16,6 +17,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const name = document.getElementById("loginNameSelect").value;
     if (!name) return;
     enterAs(name);
+  });
+
+  document.getElementById("personFilter").addEventListener("change", (e) => {
+    const user = getCurrentUser();
+    const highlight = (user && user !== GENERAL_CHECK) ? user : null;
+    renderTable(e.target.value, highlight);
   });
 
   loadData();
@@ -67,12 +74,25 @@ function setCurrentUser(name) {
 function fillLoginDropdown() {
   const sel = document.getElementById("loginNameSelect");
   sel.innerHTML = '<option value="">-- Pilih namamu --</option>';
+
+  const grpPeserta = document.createElement("optgroup");
+  grpPeserta.label = "Peserta";
   globalPeserta.forEach(nama => {
     const opt = document.createElement("option");
     opt.value = nama;
     opt.innerText = nama;
-    sel.appendChild(opt);
+    grpPeserta.appendChild(opt);
   });
+  sel.appendChild(grpPeserta);
+
+  const grpAudit = document.createElement("optgroup");
+  grpAudit.label = "Audit (lihat semua)";
+  const optAudit = document.createElement("option");
+  optAudit.value = GENERAL_CHECK;
+  optAudit.innerText = "🔍 General Check";
+  grpAudit.appendChild(optAudit);
+  sel.appendChild(grpAudit);
+
   document.getElementById("loginLoading").classList.add("hidden");
   document.getElementById("loginForm").classList.remove("hidden");
 }
@@ -85,16 +105,65 @@ function showGate() {
 
 function enterAs(name) {
   setCurrentUser(name);
+  const isAudit = name === GENERAL_CHECK;
 
-  document.getElementById("currentUserBadge").innerText = name;
-  document.getElementById("currentUserFilterLabel").innerText = name;
-  document.getElementById("currentUserTransferLabel").innerText = name;
+  // Badge di header
+  const badge = document.getElementById("currentUserBadge");
+  if (isAudit) {
+    badge.innerHTML = '<span class="bg-amber-100 text-amber-700 px-2 py-0.5 rounded text-xs font-semibold mr-1">AUDIT</span>General Check';
+  } else {
+    badge.innerText = name;
+  }
+
+  const pf            = document.getElementById("personFilter");
+  const noteEl        = document.getElementById("rincianNote");
+  const personalLabel = document.getElementById("personalTotalLabel");
+  const headerLabel   = document.getElementById("rincianHeaderLabel");
+  const userLabel     = document.getElementById("currentUserFilterLabel");
+
+  let viewFilter;
+  let highlightName;
+
+  if (isAudit) {
+    headerLabel.innerText = "Filter Tampilan (Audit)";
+    userLabel.classList.add("hidden");
+    noteEl.classList.add("hidden");
+    personalLabel.classList.add("hidden");
+    pf.classList.remove("hidden");
+
+    const savedFilter = pf.value;
+    pf.innerHTML = '<option value="ALL">Semua Pengeluaran (Global)</option>';
+    globalPeserta.forEach(nama => {
+      const opt = document.createElement("option");
+      opt.value = nama;
+      opt.innerText = `Rincian: ${nama}`;
+      pf.appendChild(opt);
+    });
+    pf.value = (savedFilter === "ALL" || globalPeserta.includes(savedFilter)) ? savedFilter : "ALL";
+
+    viewFilter = pf.value;
+    highlightName = null;
+
+    document.getElementById("currentUserTransferLabel").innerText = "Semua orang (audit)";
+  } else {
+    headerLabel.innerText = "Rincian Pengeluaran";
+    userLabel.classList.remove("hidden");
+    userLabel.innerText = "Semua Transaksi";
+    noteEl.classList.remove("hidden");
+    personalLabel.classList.remove("hidden");
+    pf.classList.add("hidden");
+
+    viewFilter = "ALL";
+    highlightName = name;
+
+    document.getElementById("currentUserTransferLabel").innerText = name;
+  }
 
   document.getElementById("loginGate").classList.add("hidden");
   document.getElementById("appContent").classList.remove("hidden");
 
   setupPeopleUI();
-  renderTable(name);
+  renderTable(viewFilter, highlightName);
   renderTransfer();
 }
 
@@ -128,7 +197,7 @@ async function loadData(silent = false) {
     globalPengeluaran = data.pengeluaran || [];
 
     const savedUser = getCurrentUser();
-    if (savedUser && globalPeserta.includes(savedUser)) {
+    if (savedUser && (globalPeserta.includes(savedUser) || savedUser === GENERAL_CHECK)) {
       enterAs(savedUser);
     } else {
       setCurrentUser(null);
@@ -219,23 +288,30 @@ function setupPeopleUI() {
     checkboxContainer.appendChild(label);
   });
 
-  // Default pembayar = user yang sedang login (tapi tetap bisa diganti)
-  if (user && globalPeserta.includes(user)) {
+  // Default pembayar = user yang login (kecuali audit, biar kosong dan dipilih manual)
+  if (user && user !== GENERAL_CHECK && globalPeserta.includes(user)) {
     pembayarSelect.value = user;
   }
 }
 
-function renderTable(selectedPerson) {
+function renderTable(viewFilter, highlightName) {
   const tbody = document.getElementById("expenseList");
   tbody.innerHTML = "";
   let grandTotal = 0;
+  const showAll = viewFilter === "ALL";
 
-  document.getElementById("totalLabel").innerText = selectedPerson === "ALL"
+  document.getElementById("totalLabel").innerText = showAll
     ? "Total Pengeluaran Global"
-    : `Total Beban ${selectedPerson}`;
-  document.getElementById("amountColHeader").innerText = selectedPerson === "ALL"
+    : `Total Beban ${viewFilter}`;
+  document.getElementById("amountColHeader").innerText = showAll
     ? "Total"
-    : `Porsi ${selectedPerson}`;
+    : `Porsi ${viewFilter}`;
+
+  // Total pribadi untuk user yang di-highlight
+  if (highlightName) {
+    const personal = globalPengeluaran.reduce((s, r) => s + porsiOrang(r, highlightName), 0);
+    document.getElementById("personalTotalAmount").innerText = formatRupiah(Math.round(personal));
+  }
 
   if (globalPengeluaran.length === 0) {
     tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada catatan pengeluaran.</td></tr>`;
@@ -252,23 +328,24 @@ function renderTable(selectedPerson) {
     const lunas = isYes(row.Lunas);
     const traktir = isYes(row.Traktir);
 
-    if (selectedPerson !== "ALL" && !pesertaList.includes(selectedPerson) && !(traktir && pembayar === selectedPerson)) {
+    // Filter untuk mode audit (lihat 1 orang)
+    if (!showAll && !pesertaList.includes(viewFilter) && !(traktir && pembayar === viewFilter)) {
       return;
     }
 
-    const displayAmount = selectedPerson === "ALL"
-      ? nominal
-      : porsiOrang(row, selectedPerson);
-
+    const displayAmount = showAll ? nominal : porsiOrang(row, viewFilter);
     grandTotal += displayAmount;
+
+    // "Ada namanya" = muncul sebagai peserta ATAU sebagai pembayar
+    const isMine = highlightName && (pesertaList.includes(highlightName) || pembayar === highlightName);
 
     let catatan = "";
     if (traktir) {
-      const teks = selectedPerson === "ALL" || selectedPerson === pembayar
+      const teks = showAll || pembayar === viewFilter
         ? `Traktir oleh ${pembayar}`
         : `Ditraktir ${pembayar}`;
       catatan = `<span class="text-amber-600 block sm:inline sm:ml-1">(${escapeHtml(teks)})</span>`;
-    } else if (selectedPerson !== "ALL" && pesertaList.length > 1) {
+    } else if (!showAll && pesertaList.length > 1) {
       catatan = `<span class="text-blue-600 block sm:inline sm:ml-1">(Patungan ${pesertaList.length} org dari ${formatRupiah(nominal)})</span>`;
     }
 
@@ -278,13 +355,14 @@ function renderTable(selectedPerson) {
       </td>`;
 
     const tr = document.createElement("tr");
-    tr.className = "hover:bg-slate-50 transition";
+    tr.className = "transition " + (isMine ? "bg-blue-50 hover:bg-blue-100" : "hover:bg-slate-50");
     tr.innerHTML = `
-      <td class="py-3 px-2 whitespace-nowrap text-slate-500 align-top">${formatDate(row.Tanggal)}</td>
+      <td class="py-3 px-2 whitespace-nowrap align-top ${isMine ? "text-blue-700 font-semibold" : "text-slate-500"}">${formatDate(row.Tanggal)}</td>
       <td class="py-3 px-2 align-top">
         <div class="font-medium text-slate-800">
           ${escapeHtml(row.Item)}
           <span class="text-[11px] font-normal px-1.5 py-0.5 bg-slate-200 rounded text-slate-600 ml-1">${escapeHtml(row.Kategori)}</span>
+          ${isMine ? '<span class="text-[10px] font-bold uppercase text-white bg-blue-500 px-1.5 py-0.5 rounded ml-1">Kamu</span>' : ""}
         </div>
         <div class="text-xs text-slate-400 mt-1">
           Peserta: ${escapeHtml(pesertaList.join(", "))}
@@ -463,6 +541,7 @@ function renderTransfer() {
   const me = getCurrentUser();
   if (!me) return;
 
+  const isAudit = me === GENERAL_CHECK;
   const summary = document.getElementById("transferSummary");
   const porsiMap = hitungPorsiPribadi();
   const groups = hitungUtang();
@@ -470,8 +549,9 @@ function renderTransfer() {
 
   renderTidakDihitung();
 
-  // User yang login cuma melihat kartunya sendiri
-  summary.innerHTML = personCard(me, porsiMap[me] || 0, groups, paid);
+  // Reguler: cuma kartu sendiri. Audit: kartu semua orang (urut nama).
+  const names = isAudit ? Object.keys(porsiMap).sort() : [me];
+  summary.innerHTML = names.map(n => personCard(n, porsiMap[n] || 0, groups, paid)).join("");
   refreshProgress();
 }
 
