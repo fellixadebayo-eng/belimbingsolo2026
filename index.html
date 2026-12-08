@@ -51,7 +51,19 @@
     </header>
 
     <section id="formSection" class="hidden fade-in bg-white p-6 rounded-xl shadow-sm border border-blue-200">
-      <h2 class="text-lg font-bold mb-4 text-slate-800 border-b pb-2">Tambah Transaksi Baru</h2>
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 border-b pb-2">
+        <h2 class="text-lg font-bold text-slate-800">Tambah Transaksi Baru</h2>
+        <!-- Toggle Mode Pembagian -->
+        <div class="inline-flex bg-slate-100 p-1 rounded-lg border border-slate-200 self-start">
+          <button type="button" id="btnModeRata" onclick="setSplitMode('rata')" class="px-3 py-1 text-xs font-semibold rounded-md bg-white text-blue-600 shadow-sm transition">
+            Bagi Rata
+          </button>
+          <button type="button" id="btnModeMakan" onclick="setSplitMode('makan')" class="px-3 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">
+            Beda per Orang (Makan)
+          </button>
+        </div>
+      </div>
+
       <form id="expenseForm" class="space-y-4">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -60,9 +72,9 @@
           </div>
           <div>
             <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Kategori</label>
-            <select id="inputKategori" class="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-sm">
+            <select id="inputKategori" onchange="onKategoriChange()" class="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-sm">
               <option value="Konsumsi">Konsumsi (Makan/Minum)</option>
-              <option value="Transport">Transport (Bensin/Tol/Parkir)</option>
+              <option value="Transport" selected>Transport (Bensin/Tol/Parkir)</option>
               <option value="Tiket/Wisata">Tiket / Wisata</option>
               <option value="Penginapan">Penginapan</option>
               <option value="Lainnya">Lainnya</option>
@@ -70,12 +82,13 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <!-- Baris Item & Total Harga (Total Harga disembunyikan otomatis saat mode Makan) -->
+        <div id="itemNominalGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Nama Item / Keperluan</label>
             <input type="text" id="inputItem" placeholder="Misal: Makan siang soto" required class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
           </div>
-          <div>
+          <div id="nominalWrapper">
             <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Total Harga (Angka Saja)</label>
             <input type="number" id="inputNominal" placeholder="Misal: 90000" required min="1" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
           </div>
@@ -88,13 +101,60 @@
           </select>
         </div>
 
-        <div>
+        <!-- MODE 1: BAGI RATA (Checklist biasa) -->
+        <div id="rataSection">
           <div class="flex justify-between items-center mb-1.5">
             <label class="block text-xs font-semibold uppercase text-slate-500">Ikut Patungan (Peserta)</label>
             <button type="button" onclick="selectAllPeserta()" class="text-xs text-blue-600 hover:underline font-medium">Pilih Semua</button>
           </div>
           <div id="checkboxPesertaContainer" class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-slate-50 p-3 rounded-lg border border-slate-200">
             <span class="text-xs text-slate-400">Memuat daftar nama...</span>
+          </div>
+        </div>
+
+        <!-- MODE 2: BEDA PER ORANG / MAKAN (Input per nama + PB1/Service/Ongkir) -->
+        <div id="makanSection" class="hidden space-y-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div>
+            <div class="flex justify-between items-center mb-2">
+              <label class="block text-xs font-semibold uppercase text-slate-600">Nominal Pesanan per Orang</label>
+              <span class="text-[11px] text-slate-400">Kosongkan jika tidak ikut / bayar sendiri</span>
+            </div>
+            <div id="makanInputsContainer" class="space-y-2"></div>
+          </div>
+
+          <!-- Checklist Pajak & Biaya Tambahan -->
+          <div class="pt-3 border-t border-slate-200 space-y-2.5">
+            <label class="block text-xs font-semibold uppercase text-slate-600">Pajak & Biaya Tambahan (Opsional)</label>
+            
+            <div class="flex flex-wrap gap-4">
+              <label class="flex items-center space-x-2 text-sm text-slate-700 cursor-pointer">
+                <input type="checkbox" id="checkPB1" onchange="hitungPreviewMakan()" class="rounded text-blue-600 focus:ring-blue-500">
+                <span>PB1 / Pajak (+10%)</span>
+              </label>
+
+              <label class="flex items-center space-x-2 text-sm text-slate-700 cursor-pointer">
+                <input type="checkbox" id="checkService" onchange="hitungPreviewMakan()" class="rounded text-blue-600 focus:ring-blue-500">
+                <span>Service (+5%)</span>
+              </label>
+
+              <label class="flex items-center space-x-2 text-sm text-slate-700 cursor-pointer">
+                <input type="checkbox" id="checkBiayaLain" onchange="toggleBiayaLain()" class="rounded text-blue-600 focus:ring-blue-500">
+                <span>Biaya Lain / Ongkir (Dibagi rata ke yang makan)</span>
+              </label>
+            </div>
+
+            <div id="biayaLainWrapper" class="hidden pt-1">
+              <input type="number" id="inputBiayaLain" oninput="hitungPreviewMakan()" placeholder="Masukkan nominal biaya lain / ongkir (misal: 12000)" min="0" class="w-full p-2 bg-white border border-slate-300 rounded-lg text-sm">
+            </div>
+          </div>
+
+          <!-- Ringkasan Live Hasil Kalkulasi -->
+          <div id="makanPreviewBox" class="pt-3 border-t border-slate-200 text-xs space-y-1">
+            <div class="flex justify-between font-bold text-sm text-slate-800">
+              <span>Total Keseluruhan Struk:</span>
+              <span id="makanGrandTotal" class="text-blue-600">Rp 0</span>
+            </div>
+            <div id="makanBreakdownText" class="text-slate-500"></div>
           </div>
         </div>
 
