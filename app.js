@@ -292,74 +292,90 @@ function setupMeSelect() {
 
 document.getElementById("meSelect").addEventListener("change", renderTransfer);
 
-function transferRow(t, me) {
-  const dariLabel = t.dari === me ? "Kamu" : escapeHtml(t.dari);
-  const keLabel = t.ke === me ? "kamu" : escapeHtml(t.ke);
+// Total porsi pribadi tiap orang (jumlah bagian yang ia tanggung dari semua pengeluaran)
+function hitungPorsiPribadi() {
+  const porsiMap = {};
+  globalPeserta.forEach(n => porsiMap[n] = 0);
+
+  globalPengeluaran.forEach(row => {
+    const nominal = Number(row.Nominal) || 0;
+    const pesertaList = String(row.Peserta || "").split(",").map(p => p.trim()).filter(Boolean);
+    if (!nominal || pesertaList.length === 0) return;
+    const porsi = nominal / pesertaList.length;
+    pesertaList.forEach(p => porsiMap[p] = (porsiMap[p] || 0) + porsi);
+  });
+
+  Object.keys(porsiMap).forEach(n => porsiMap[n] = Math.round(porsiMap[n]));
+  return porsiMap;
+}
+
+function transferLine(label, jumlah, warna) {
   return `
-    <div class="flex items-center justify-between py-3 gap-3">
-      <div class="text-sm text-slate-700">
-        <span class="font-semibold">${dariLabel}</span>
-        <span class="text-slate-400 mx-1">&rarr;</span>
-        <span class="font-semibold">${keLabel}</span>
+    <div class="flex items-center justify-between py-2 gap-3 text-sm">
+      <span class="text-slate-700">${escapeHtml(label)}</span>
+      <span class="font-semibold whitespace-nowrap ${warna}">${formatRupiah(jumlah)}</span>
+    </div>`;
+}
+
+function personCard(nama, porsi, transfers) {
+  const keluar = transfers.filter(t => t.dari === nama);
+  const masuk = transfers.filter(t => t.ke === nama);
+
+  const border = keluar.length ? "border-red-200" : masuk.length ? "border-green-200" : "border-slate-200";
+
+  let body = "";
+  if (keluar.length) {
+    const total = keluar.reduce((s, t) => s + t.jumlah, 0);
+    body += `
+      <div class="mt-4">
+        <div class="text-xs font-semibold uppercase text-slate-500 mb-1">Transfer ke :</div>
+        <div class="divide-y divide-slate-100">
+          ${keluar.map(t => transferLine(t.ke, t.jumlah, "text-red-600")).join("")}
+        </div>
+        ${keluar.length > 1 ? `<div class="flex justify-between pt-2 mt-1 border-t border-slate-200 text-sm font-bold text-slate-800"><span>Total transfer</span><span>${formatRupiah(total)}</span></div>` : ""}
+      </div>`;
+  }
+  if (masuk.length) {
+    const total = masuk.reduce((s, t) => s + t.jumlah, 0);
+    body += `
+      <div class="mt-4">
+        <div class="text-xs font-semibold uppercase text-slate-500 mb-1">Terima dari :</div>
+        <div class="divide-y divide-slate-100">
+          ${masuk.map(t => transferLine(t.dari, t.jumlah, "text-green-600")).join("")}
+        </div>
+        ${masuk.length > 1 ? `<div class="flex justify-between pt-2 mt-1 border-t border-slate-200 text-sm font-bold text-slate-800"><span>Total diterima</span><span>${formatRupiah(total)}</span></div>` : ""}
+      </div>`;
+  }
+  if (!keluar.length && !masuk.length) {
+    body = `<p class="mt-4 text-sm text-slate-400">Impas, tidak perlu transfer.</p>`;
+  }
+
+  return `
+    <div class="bg-white p-6 rounded-xl shadow-sm border ${border}">
+      <div class="flex items-start justify-between gap-3">
+        <h2 class="text-base font-bold text-slate-900">${escapeHtml(nama)}</h2>
+        <div class="text-right">
+          <div class="text-[11px] font-semibold uppercase text-slate-500">Total pengeluaran pribadi</div>
+          <div class="text-lg font-bold text-blue-600">${formatRupiah(porsi)}</div>
+        </div>
       </div>
-      <div class="font-bold text-slate-900 whitespace-nowrap">${formatRupiah(t.jumlah)}</div>
+      ${body}
     </div>`;
 }
 
 function renderTransfer() {
   const me = document.getElementById("meSelect").value;
   const summary = document.getElementById("transferSummary");
-  const balanceList = document.getElementById("balanceList");
 
   const saldo = hitungSaldo();
+  const porsiMap = hitungPorsiPribadi();
   const transfers = hitungTransfer(saldo);
 
-  // Saldo per orang
-  const names = Object.keys(saldo);
-  balanceList.innerHTML = names.length === 0
-    ? '<p class="py-3 text-slate-400">Belum ada data.</p>'
-    : names.map(n => {
-        const v = saldo[n];
-        const warna = v > 0 ? "text-green-600" : v < 0 ? "text-red-600" : "text-slate-400";
-        const teks = v > 0 ? `Terima ${formatRupiah(v)}` : v < 0 ? `Bayar ${formatRupiah(-v)}` : "Impas";
-        return `<div class="flex justify-between py-2.5"><span class="text-slate-700">${escapeHtml(n)}</span><span class="font-semibold ${warna}">${teks}</span></div>`;
-      }).join("");
-
-  // Daftar transfer
-  if (transfers.length === 0) {
-    summary.innerHTML = `<div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 text-center text-slate-500 text-sm">Semua sudah impas, tidak ada yang perlu transfer.</div>`;
+  const names = me === "ALL" ? Object.keys(saldo) : [me];
+  if (names.length === 0) {
+    summary.innerHTML = `<div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 text-center text-slate-400 text-sm">Belum ada data.</div>`;
     return;
   }
 
-  const card = (judul, rows, warnaBorder) => `
-    <div class="bg-white p-6 rounded-xl shadow-sm border ${warnaBorder}">
-      <h2 class="text-sm font-bold text-slate-800 mb-1">${judul}</h2>
-      <div class="divide-y divide-slate-100">${rows}</div>
-    </div>`;
-
-  if (me === "ALL") {
-    summary.innerHTML = card(
-      "Daftar transfer",
-      transfers.map(t => transferRow(t, null)).join(""),
-      "border-slate-200"
-    );
-    return;
-  }
-
-  const harusBayar = transfers.filter(t => t.dari === me);
-  const akanTerima = transfers.filter(t => t.ke === me);
-  let html = "";
-
-  if (harusBayar.length) {
-    const total = harusBayar.reduce((s, t) => s + t.jumlah, 0);
-    html += card(`Kamu harus transfer (total ${formatRupiah(total)})`, harusBayar.map(t => transferRow(t, me)).join(""), "border-red-200");
-  }
-  if (akanTerima.length) {
-    const total = akanTerima.reduce((s, t) => s + t.jumlah, 0);
-    html += card(`Kamu akan menerima (total ${formatRupiah(total)})`, akanTerima.map(t => transferRow(t, me)).join(""), "border-green-200");
-  }
-  if (!html) {
-    html = `<div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 text-center text-slate-500 text-sm">Kamu sudah impas, tidak perlu transfer ke siapa pun.</div>`;
-  }
-  summary.innerHTML = html;
+  summary.innerHTML = names.map(n => personCard(n, porsiMap[n] || 0, transfers)).join("");
 }
