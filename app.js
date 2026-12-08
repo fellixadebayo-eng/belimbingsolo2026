@@ -3,11 +3,21 @@
 // ==========================================
 const API_URL = "https://script.google.com/macros/s/AKfycby-DG3Bg0qZ3LcMi3cYSqEKRKhn_ME9PpOi9NqunChImcE3XbxQ1YGz1Ms3O2RI2MoF/exec";
 
+const CURRENT_USER_KEY = "dolan_current_user_v1";
+
 let globalPeserta = [];
 let globalPengeluaran = [];
 
 document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("inputTanggal").valueAsDate = new Date();
+
+  document.getElementById("loginForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = document.getElementById("loginNameSelect").value;
+    if (!name) return;
+    enterAs(name);
+  });
+
   loadData();
 });
 
@@ -16,10 +26,10 @@ document.addEventListener("DOMContentLoaded", () => {
 // ZONA 2: FUNGSI BANTUAN (HELPERS)
 // ==========================================
 const formatRupiah = (num) => {
-  return new Intl.NumberFormat('id-ID', { 
-    style: 'currency', 
-    currency: 'IDR', 
-    maximumFractionDigits: 0 
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0
   }).format(num);
 };
 
@@ -41,6 +51,63 @@ function selectAllPeserta() {
 
 
 // ==========================================
+// ZONA 2B: LOGIN GATE (SIAPA YANG MASUK)
+// ==========================================
+function getCurrentUser() {
+  try { return localStorage.getItem(CURRENT_USER_KEY) || null; } catch (e) { return null; }
+}
+
+function setCurrentUser(name) {
+  try {
+    if (name) localStorage.setItem(CURRENT_USER_KEY, name);
+    else localStorage.removeItem(CURRENT_USER_KEY);
+  } catch (e) { /* private mode / storage penuh */ }
+}
+
+function fillLoginDropdown() {
+  const sel = document.getElementById("loginNameSelect");
+  sel.innerHTML = '<option value="">-- Pilih namamu --</option>';
+  globalPeserta.forEach(nama => {
+    const opt = document.createElement("option");
+    opt.value = nama;
+    opt.innerText = nama;
+    sel.appendChild(opt);
+  });
+  document.getElementById("loginLoading").classList.add("hidden");
+  document.getElementById("loginForm").classList.remove("hidden");
+}
+
+function showGate() {
+  fillLoginDropdown();
+  document.getElementById("loginGate").classList.remove("hidden");
+  document.getElementById("appContent").classList.add("hidden");
+}
+
+function enterAs(name) {
+  setCurrentUser(name);
+
+  document.getElementById("currentUserBadge").innerText = name;
+  document.getElementById("currentUserFilterLabel").innerText = name;
+  document.getElementById("currentUserTransferLabel").innerText = name;
+
+  document.getElementById("loginGate").classList.add("hidden");
+  document.getElementById("appContent").classList.remove("hidden");
+
+  setupPeopleUI();
+  renderTable(name);
+  renderTransfer();
+}
+
+function logoutUser() {
+  if (!confirm("Yakin mau ganti pengguna? Kamu harus pilih nama lagi.")) return;
+  setCurrentUser(null);
+  document.getElementById("loginNameSelect").value = "";
+  document.getElementById("formSection").classList.add("hidden");
+  showGate();
+}
+
+
+// ==========================================
 // ZONA 3: KOMUNIKASI API (GET & POST)
 // ==========================================
 async function loadData(silent = false) {
@@ -56,20 +123,26 @@ async function loadData(silent = false) {
   try {
     const res = await fetch(API_URL);
     const data = await res.json();
-    
+
     globalPeserta = data.peserta || [];
     globalPengeluaran = data.pengeluaran || [];
 
-    setupPeopleUI();
-    setupMeSelect();
-    renderTable(document.getElementById("personFilter").value);
-    renderTransfer();
+    const savedUser = getCurrentUser();
+    if (savedUser && globalPeserta.includes(savedUser)) {
+      enterAs(savedUser);
+    } else {
+      setCurrentUser(null);
+      showGate();
+    }
 
     loadingEl.classList.add("hidden");
     tableEl.classList.remove("hidden");
   } catch (err) {
     console.error(err);
-    if (!silent) loadingEl.innerText = "Gagal memuat data. Pastikan URL API sudah benar.";
+    if (!silent) {
+      loadingEl.innerText = "Gagal memuat data. Pastikan URL API sudah benar.";
+      document.getElementById("loginLoading").innerText = "Gagal memuat daftar nama. Coba refresh halaman.";
+    }
   }
 }
 
@@ -124,21 +197,14 @@ document.getElementById("expenseForm").addEventListener("submit", async (e) => {
 // ZONA 4: RENDER TAMPILAN (DOM MANIPULATION)
 // ==========================================
 function setupPeopleUI() {
-  const filterSelect = document.getElementById("personFilter");
   const pembayarSelect = document.getElementById("inputPembayar");
   const checkboxContainer = document.getElementById("checkboxPesertaContainer");
-  const currentFilter = filterSelect.value;
+  const user = getCurrentUser();
 
-  filterSelect.innerHTML = '<option value="ALL">Semua Pengeluaran (Global)</option>';
   pembayarSelect.innerHTML = '<option value="">-- Pilih yang membayar --</option>';
   checkboxContainer.innerHTML = "";
 
   globalPeserta.forEach(nama => {
-    const optFilter = document.createElement("option");
-    optFilter.value = nama;
-    optFilter.innerText = `Rincian: ${nama}`;
-    filterSelect.appendChild(optFilter);
-
     const optBayar = document.createElement("option");
     optBayar.value = nama;
     optBayar.innerText = nama;
@@ -153,25 +219,22 @@ function setupPeopleUI() {
     checkboxContainer.appendChild(label);
   });
 
-  if (globalPeserta.includes(currentFilter)) {
-    filterSelect.value = currentFilter;
+  // Default pembayar = user yang sedang login (tapi tetap bisa diganti)
+  if (user && globalPeserta.includes(user)) {
+    pembayarSelect.value = user;
   }
 }
-
-document.getElementById("personFilter").addEventListener("change", (e) => {
-  renderTable(e.target.value);
-});
 
 function renderTable(selectedPerson) {
   const tbody = document.getElementById("expenseList");
   tbody.innerHTML = "";
   let grandTotal = 0;
 
-  document.getElementById("totalLabel").innerText = selectedPerson === "ALL" 
-    ? "Total Pengeluaran Global" 
+  document.getElementById("totalLabel").innerText = selectedPerson === "ALL"
+    ? "Total Pengeluaran Global"
     : `Total Beban ${selectedPerson}`;
-  document.getElementById("amountColHeader").innerText = selectedPerson === "ALL" 
-    ? "Total" 
+  document.getElementById("amountColHeader").innerText = selectedPerson === "ALL"
+    ? "Total"
     : `Porsi ${selectedPerson}`;
 
   if (globalPengeluaran.length === 0) {
@@ -193,8 +256,8 @@ function renderTable(selectedPerson) {
       return;
     }
 
-    const displayAmount = selectedPerson === "ALL" 
-      ? nominal 
+    const displayAmount = selectedPerson === "ALL"
+      ? nominal
       : porsiOrang(row, selectedPerson);
 
     grandTotal += displayAmount;
@@ -209,7 +272,6 @@ function renderTable(selectedPerson) {
       catatan = `<span class="text-blue-600 block sm:inline sm:ml-1">(Patungan ${pesertaList.length} org dari ${formatRupiah(nominal)})</span>`;
     }
 
-    // Lunas & Traktir hanya ditampilkan di sini; ubah lewat Google Sheets (kolom Lunas / Traktir)
     const penanda = (aktif, warna, label) => `
       <td class="py-3 px-2 text-center align-top" title="${label}: ${aktif ? "ya" : "tidak"}">
         ${aktif ? `<span class="font-bold ${warna}">&#10003;</span>` : `<span class="text-slate-300">&ndash;</span>`}
@@ -221,7 +283,7 @@ function renderTable(selectedPerson) {
       <td class="py-3 px-2 whitespace-nowrap text-slate-500 align-top">${formatDate(row.Tanggal)}</td>
       <td class="py-3 px-2 align-top">
         <div class="font-medium text-slate-800">
-          ${escapeHtml(row.Item)} 
+          ${escapeHtml(row.Item)}
           <span class="text-[11px] font-normal px-1.5 py-0.5 bg-slate-200 rounded text-slate-600 ml-1">${escapeHtml(row.Kategori)}</span>
         </div>
         <div class="text-xs text-slate-400 mt-1">
@@ -268,7 +330,7 @@ function hitungUtang() {
     const pembayar = String(row.Pembayar || "").trim();
     const pesertaList = String(row.Peserta || "").split(",").map(p => p.trim()).filter(Boolean);
     if (!nominal || !pembayar || pesertaList.length === 0) return;
-    if (isYes(row.Lunas) || isYes(row.Traktir)) return; // sudah lunas / ditraktir: bukan utang
+    if (isYes(row.Lunas) || isYes(row.Traktir)) return;
 
     const porsi = Math.round(nominal / pesertaList.length);
     pesertaList.forEach(p => {
@@ -283,22 +345,7 @@ function hitungUtang() {
   return Object.values(map);
 }
 
-function setupMeSelect() {
-  const sel = document.getElementById("meSelect");
-  const current = sel.value;
-  sel.innerHTML = '<option value="ALL">Lihat semua orang</option>';
-  globalPeserta.forEach(nama => {
-    const opt = document.createElement("option");
-    opt.value = nama;
-    opt.innerText = nama;
-    sel.appendChild(opt);
-  });
-  if (globalPeserta.includes(current)) sel.value = current;
-}
-
-document.getElementById("meSelect").addEventListener("change", renderTransfer);
-
-// Total porsi pribadi tiap orang (jumlah bagian yang ia tanggung dari semua pengeluaran)
+// Total porsi pribadi tiap orang
 function hitungPorsiPribadi() {
   const porsiMap = {};
   globalPeserta.forEach(n => porsiMap[n] = 0);
@@ -317,7 +364,7 @@ function hitungPorsiPribadi() {
 
 // ---------- Status "sudah transfer" (disimpan di browser ini) ----------
 const PAID_STORAGE_KEY = "dolan_sudah_tf_v1";
-const openSections = {}; // status buka/tutup tiap bagian; default terbuka
+const openSections = {};
 
 function loadPaid() {
   try { return JSON.parse(localStorage.getItem(PAID_STORAGE_KEY)) || {}; } catch (e) { return {}; }
@@ -325,7 +372,6 @@ function loadPaid() {
 function savePaid(obj) {
   try { localStorage.setItem(PAID_STORAGE_KEY, JSON.stringify(obj)); } catch (e) {}
 }
-// Kunci memuat nominal total: kalau jumlahnya berubah (ada transaksi baru), centang otomatis reset
 const paidKey = (g) => `${g.dari}>${g.ke}|${g.total}`;
 
 function rincianBlock(namaLawan, g, warna, paid, labelCek) {
@@ -401,7 +447,6 @@ function personCard(nama, porsi, groups, paid) {
     </div>`;
 }
 
-// Perbarui teks "x/y selesai" di tiap bagian
 function refreshProgress() {
   document.querySelectorAll("#transferSummary details[data-skey]").forEach(d => {
     const checks = d.querySelectorAll(".tf-check");
@@ -415,26 +460,21 @@ function refreshProgress() {
 }
 
 function renderTransfer() {
-  const me = document.getElementById("meSelect").value;
-  const summary = document.getElementById("transferSummary");
+  const me = getCurrentUser();
+  if (!me) return;
 
+  const summary = document.getElementById("transferSummary");
   const porsiMap = hitungPorsiPribadi();
   const groups = hitungUtang();
   const paid = loadPaid();
 
   renderTidakDihitung();
 
-  const names = me === "ALL" ? Object.keys(porsiMap) : [me];
-  if (names.length === 0) {
-    summary.innerHTML = `<div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 text-center text-slate-400 text-sm">Belum ada data.</div>`;
-    return;
-  }
-
-  summary.innerHTML = names.map(n => personCard(n, porsiMap[n] || 0, groups, paid)).join("");
+  // User yang login cuma melihat kartunya sendiri
+  summary.innerHTML = personCard(me, porsiMap[me] || 0, groups, paid);
   refreshProgress();
 }
 
-// Centang "sudah tf": simpan, lalu sinkronkan kartu pengirim & penerima tanpa render ulang
 document.getElementById("transferSummary").addEventListener("change", (e) => {
   const cb = e.target;
   if (!cb.classList || !cb.classList.contains("tf-check")) return;
@@ -453,7 +493,6 @@ document.getElementById("transferSummary").addEventListener("change", (e) => {
   refreshProgress();
 });
 
-// Ingat bagian mana yang dibuka/ditutup (event toggle tidak bubbling, jadi pakai capture)
 document.getElementById("tabTransfer").addEventListener("toggle", (e) => {
   const d = e.target;
   if (d && d.dataset && d.dataset.skey) openSections[d.dataset.skey] = d.open;
@@ -470,8 +509,6 @@ function parsePeserta(row) {
   return String(row.Peserta || "").split(",").map(p => p.trim()).filter(Boolean);
 }
 
-// Bagian yang ditanggung 'nama' dari satu pengeluaran.
-// Traktir: pembayar menanggung semuanya, peserta lain Rp 0.
 function porsiOrang(row, nama) {
   const nominal = Number(row.Nominal) || 0;
   if (isYes(row.Traktir)) return nama === String(row.Pembayar || "").trim() ? nominal : 0;
@@ -479,13 +516,12 @@ function porsiOrang(row, nama) {
   return peserta.includes(nama) && peserta.length ? nominal / peserta.length : 0;
 }
 
-// Daftar pengeluaran yang tidak dihitung sebagai utang (tetap tercatat di total global)
 function renderTidakDihitung() {
   const el = document.getElementById("lunasSection");
   const list = globalPengeluaran.filter(r => isYes(r.Lunas) || isYes(r.Traktir));
   if (list.length === 0) { el.innerHTML = ""; return; }
 
-  const isOpen = openSections["__tidakDihitung"] === true; // default tertutup
+  const isOpen = openSections["__tidakDihitung"] === true;
   const total = list.reduce((s, r) => s + (Number(r.Nominal) || 0), 0);
   const badge = (teks, warna) => `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded ${warna} ml-1">${teks}</span>`;
 
