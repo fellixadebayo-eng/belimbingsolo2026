@@ -1287,3 +1287,90 @@ function renderTidakDihitung() {
       <div class="divide-y divide-slate-100 mt-1">${rows}</div>
     </details>`;
 }
+// ==========================================
+// ZONA 7: PWA INSTALL POPUP
+// ==========================================
+let deferredPrompt = null;
+const INSTALL_HIDE_KEY = "dolan_hide_install_popup";
+
+// Deteksi apakah aplikasi sudah dibuka dalam mode standalone (sudah di-install)
+function isAppInstalled() {
+  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+
+// Deteksi OS
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+
+// 1. Event ini hanya jalan di Android/Desktop Chrome/Edge
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); // Tahan pop-up bawaan browser
+  deferredPrompt = e; // Simpan event untuk dipicu nanti
+  
+  // Jangan tampilkan jika user sudah menekan "Nanti" atau app sudah terinstall
+  if (!localStorage.getItem(INSTALL_HIDE_KEY) && !isAppInstalled()) {
+    setTimeout(showInstallPopup, 3000); // Munculkan setelah 3 detik
+  }
+});
+
+// 2. Tampilkan pop-up
+function showInstallPopup() {
+  if (isAppInstalled()) return;
+  
+  const popup = document.getElementById("installPopup");
+  if (!popup) return;
+  
+  if (isIOS) {
+    // Jika iOS, sembunyikan tombol install, tampilkan panduan teks
+    document.getElementById("installBtnWrapper").classList.add("hidden");
+    document.getElementById("iosGuide").classList.remove("hidden");
+    document.getElementById("installTitle").innerText = "Install di iPhone";
+    popup.classList.remove("hidden");
+  } else if (deferredPrompt) {
+    // Jika Android/Desktop, tampilkan tombol install normal
+    document.getElementById("installBtnWrapper").classList.remove("hidden");
+    document.getElementById("iosGuide").classList.add("hidden");
+    popup.classList.remove("hidden");
+  }
+}
+
+// 3. Tombol Install diklik (Android/Desktop)
+async function triggerInstall() {
+  if (!deferredPrompt) return;
+  
+  deferredPrompt.prompt(); // Panggil pop-up bawaan OS
+  const { outcome } = await deferredPrompt.userChoice;
+  
+  if (outcome === 'accepted') {
+    console.log('User menerima install');
+    closeInstallPopup();
+  } else {
+    console.log('User menolak install');
+  }
+  deferredPrompt = null;
+}
+
+// 4. Tombol tutup / "Nanti" diklik
+function closeInstallPopup() {
+  document.getElementById("installPopup").classList.add("hidden");
+  // Ingat pilihan user selama 7 hari (agar tidak muncul terus-terusan)
+  localStorage.setItem(INSTALL_HIDE_KEY, Date.now().toString()); 
+}
+
+// 5. Jika berhasil terinstall
+window.addEventListener('appinstalled', () => {
+  closeInstallPopup();
+  deferredPrompt = null;
+  console.log('PWA berhasil di-install!');
+});
+
+// 6. Khusus iOS: Karena event beforeinstallprompt tidak jalan, kita panggil manual
+// saat halaman dimuat (setelah 5 detik)
+if (isIOS && !isAppInstalled()) {
+  // Cek apakah 7 hari sudah lewat
+  const hideTime = localStorage.getItem(INSTALL_HIDE_KEY);
+  const isExpired = hideTime ? (Date.now() - Number(hideTime) > 7 * 24 * 60 * 60 * 1000) : true;
+  
+  if (isExpired) {
+    setTimeout(showInstallPopup, 5000); 
+  }
+}
