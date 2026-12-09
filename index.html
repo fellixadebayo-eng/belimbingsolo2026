@@ -216,15 +216,15 @@
 
       <div class="overflow-x-auto hidden" id="tableContainer">
         <table class="w-full text-left border-collapse text-sm">
+          <!-- THEAD DIPATCH: Tanggal dihapus, Total dipindah ke kiri Lunas -->
           <thead>
             <tr class="border-b-2 border-slate-200 text-slate-500">
-              <th class="py-3 px-2">Tanggal</th>
               <th class="py-3 px-2">Item & Peserta</th>
               <th class="py-3 px-2">Dibayar</th>
+              <th class="py-3 px-2 text-right" id="amountColHeader">Total</th>
               <th class="py-3 px-2 text-center">Lunas</th>
               <th class="py-3 px-2 text-center">Traktir</th>
-              <th class="py-3 px-2 text-right" id="amountColHeader">Total</th>
-              <th class="py-3 px-2 text-center">Aksi</th> <!-- KOLOM BARU -->
+              <th class="py-3 px-2 text-center">Aksi</th>
             </tr>
           </thead>
           <tbody id="expenseList" class="divide-y divide-slate-100"></tbody>
