@@ -8,7 +8,7 @@ const DOLAN_CONFIG = {
 
   // ---------- IDENTITAS APLIKASI ----------
   appTitle: "Catatan Pengeluaran Surakarta",     // judul tab browser
-  appHeaderTitle: "Catatan Pengeluaran Surakarta Hahaha", // judul besar di header
+  appHeaderTitle: "Catatan Pengeluaran Surakarta", // judul besar di header
 
   // ---------- LAYAR LOGIN ----------
   loginTitle: "Catatan Pengeluaran Surakarta",
