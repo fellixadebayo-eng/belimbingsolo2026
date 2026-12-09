@@ -8,7 +8,7 @@
 // naikkan angka versi di CACHE ("dolan-v1" -> "dolan-v2" -> dst).
 // Kalau tidak dinaikkan, pengguna bisa melihat versi lama dari cache.
 
-const CACHE = "dolan-v1";
+const CACHE = "dolan-v2";
 
 const ASET = [
   "./",
