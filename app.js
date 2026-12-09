@@ -151,8 +151,8 @@ function showOfflineBanner(ts) {
   const d = ts ? new Date(ts) : null;
   const waktu = d ? d.toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" }) : "";
   el.innerText = waktu
-    ? `📴 Sedang Offline — menampilkan data terakhir dari ${waktu}. Perubahan tidak akan tersimpan.`
-    : "📴 Sedang Offline — menampilkan data terakhir yang tersimpan.";
+    ? `Sedang Offline — menampilkan data terakhir dari ${waktu}. Perubahan tidak akan tersimpan.`
+    : "Sedang Offline — menampilkan data terakhir yang tersimpan.";
 }
 
 function hideOfflineBanner() {
