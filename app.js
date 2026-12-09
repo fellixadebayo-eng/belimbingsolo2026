@@ -1278,11 +1278,11 @@ function personCard(nama, porsi, groups, allowCheck) {
       <!-- Kotak Ringkasan Finansial (BARU) -->
       <div class="grid grid-cols-2 gap-2 mt-3 p-3 bg-slate-50 rounded-lg border border-slate-200">
         <div>
-          <div class="text-[10px] font-semibold uppercase text-slate-500">💸 Total dibayar</div>
+          <div class="text-[10px] font-semibold uppercase text-slate-500">Total dibayar</div>
           <div class="text-sm font-bold text-slate-800">${formatRupiah(totalDibayarRound)}</div>
         </div>
         <div>
-          <div class="text-[10px] font-semibold uppercase text-slate-500">📊 Status transfer</div>
+          <div class="text-[10px] font-semibold uppercase text-slate-500">Status transfer</div>
           <div class="text-sm font-bold ${statusWarna}">${statusTeks}</div>
         </div>
       </div>
