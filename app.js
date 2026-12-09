@@ -734,7 +734,7 @@ function renderTable(highlightName) {
   }
 
   if (globalPengeluaran.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400">Belum ada catatan pengeluaran.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada catatan pengeluaran.</td></tr>`;
     document.getElementById("totalAmount").innerText = "Rp 0";
     return;
   }
@@ -768,16 +768,16 @@ function renderTable(highlightName) {
       : pesertaList.join(", ");
 
     const penanda = (aktif, warna, label) => `
-      <td class="py-3 px-2 text-center align-top" title="${label}: ${aktif ? "ya" : "tidak"}">
+      <td class="py-3 px-1.5 text-center align-top" title="${label}: ${aktif ? "ya" : "tidak"}">
         ${aktif ? `<span class="font-bold ${warna}">&#10003;</span>` : `<span class="text-slate-300">&ndash;</span>`}
       </td>`;
 
     const tr = document.createElement("tr");
     tr.className = "transition " + (isMine ? "bg-blue-50 hover:bg-blue-100" : "hover:bg-slate-50");
     tr.innerHTML = `
-      <td class="py-3 px-2 whitespace-nowrap align-top ${isMine ? "text-blue-700 font-semibold" : "text-slate-500"}">${formatDate(row.Tanggal)}</td>
       <td class="py-3 px-2 align-top">
         <div class="font-medium text-slate-800">
+          <span class="text-[11px] font-normal text-slate-400 mr-1">${formatDate(row.Tanggal)}</span>
           ${escapeHtml(row.Item)}
           <span class="text-[11px] font-normal px-1.5 py-0.5 bg-slate-200 rounded text-slate-600 ml-1">${escapeHtml(row.Kategori)}</span>
           ${isMine ? '<span class="text-[10px] font-bold uppercase text-white bg-blue-500 px-1.5 py-0.5 rounded ml-1">Kamu</span>' : ""}
@@ -788,12 +788,12 @@ function renderTable(highlightName) {
         </div>
       </td>
       <td class="py-3 px-2 text-slate-600 align-top whitespace-nowrap">${escapeHtml(row.Pembayar)}</td>
+      <td class="py-3 px-2 text-right font-semibold text-slate-800 whitespace-nowrap align-top">${formatRupiah(nominal)}</td>
       ${penanda(lunas, "text-green-600", "Lunas")}
       ${penanda(traktir, "text-amber-600", "Traktir")}
-      <td class="py-3 px-2 text-right font-semibold text-slate-800 whitespace-nowrap align-top">${formatRupiah(nominal)}</td>
-      <td class="py-3 px-2 text-center align-top whitespace-nowrap">
-        <button onclick="editPengeluaran(${row._row})" class="text-blue-600 hover:text-blue-800 text-xs font-medium mr-2">Edit</button>
-        <button onclick="hapusPengeluaran(${row._row})" class="text-red-600 hover:text-red-800 text-xs font-medium">Hapus</button>
+      <td class="py-3 px-1.5 text-center align-top">
+        <button onclick="editPengeluaran(${row._row})" class="text-blue-600 hover:text-blue-800 text-[11px] sm:text-xs font-medium block sm:inline">Edit</button>
+        <button onclick="hapusPengeluaran(${row._row})" class="text-red-600 hover:text-red-800 text-[11px] sm:text-xs font-medium block sm:inline mt-0.5 sm:mt-0 sm:ml-2">Hapus</button>
       </td>
     `;
     tbody.appendChild(tr);
