@@ -1,7 +1,6 @@
 // ==========================================
 // ZONA 1: KONFIGURASI & STATE GLOBAL
 // ==========================================
-// Konfigurasi dibaca dari config.js (dimuat sebelumnya di index.html)
 if (typeof DOLAN_CONFIG === "undefined") {
   console.error("config.js belum dimuat! Cek <script src='config.js'> di index.html");
 }
@@ -10,18 +9,20 @@ const API_URL = DOLAN_CONFIG.apiUrl;
 const CURRENT_USER_KEY = "dolan_current_user_v1";
 const DARK_MODE_KEY = "dolan_dark_mode_v1";
 const OFFLINE_DATA_KEY = "dolan_offline_data_v1";
+
 let globalPeserta = [];
 let globalPengeluaran = [];
 let globalRundown = [];
-let globalTransfer = [];   // status sudah transfer / sudah terima (sheet "Transfer")
+let globalTransfer = [];
 let showAllTransfer = false;
-let currentSplitMode = "rata"; // "rata" atau "makan"
-let shownUser = null;      // nama yang sedang tampil di aplikasi
-let lastPesertaSig = "";   // penanda daftar peserta terakhir (untuk deteksi perubahan)
+let currentSplitMode = "rata";
+let shownUser = null;
+let lastPesertaSig = "";
 
 document.addEventListener("DOMContentLoaded", () => {
   initDarkMode();
-  applyConfig();   // terapkan konfigurasi dari config.js
+  applyConfig();
+  setOfflineUI(!navigator.onLine);
 
   document.getElementById("inputTanggal").valueAsDate = new Date();
 
@@ -42,72 +43,25 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
 // ==========================================
-// ZONA 2D: BANNER MODE OFFLINE
+// ZONA 2: FUNGSI BANTUAN & MODE MALAM
 // ==========================================
-function showOfflineBanner(ts) {
-  let el = document.getElementById("offlineBanner");
-  if (!el) {
-    el = document.createElement("div");
-    el.id = "offlineBanner";
-    el.className = "bg-amber-100 border border-amber-300 text-amber-800 text-xs px-4 py-2 rounded-lg text-center";
-    const app = document.getElementById("appContent");
-    if (app) app.prepend(el);
-  }
-  const d = ts ? new Date(ts) : null;
-  const waktu = d ? d.toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" }) : "";
-  el.innerText = waktu
-    ? `📴 Mode Offline — menampilkan data terakhir dari ${waktu}. Perubahan tidak akan tersimpan.`
-    : "📴 Mode Offline — menampilkan data terakhir yang tersimpan.";
+function initDarkMode() {
+  let isDark = false;
+  try {
+    isDark = localStorage.getItem(DARK_MODE_KEY) === "1";
+  } catch (e) {}
+  document.documentElement.classList.toggle("dark", isDark);
+  const btn = document.getElementById("btnDarkMode");
+  if (btn) btn.innerText = isDark ? "☀️" : "🌙";
 }
 
-function hideOfflineBanner() {
-  const el = document.getElementById("offlineBanner");
-  if (el) el.remove();
-}
-// ==========================================
-// ZONA 2C: TERAPKAN KONFIGURASI (config.js)
-// ==========================================
-function applyConfig() {
-  // Judul halaman & header
-  document.title = DOLAN_CONFIG.appTitle;
-  const setTxt = (id, txt) => {
-    const el = document.getElementById(id);
-    if (el && txt) el.innerText = txt;
-  };
-  setTxt("appHeaderTitle", DOLAN_CONFIG.appHeaderTitle);
-  setTxt("loginTitle", DOLAN_CONFIG.loginTitle);
-  setTxt("loginDescription", DOLAN_CONFIG.loginDescription);
-  setTxt("loginSubmitBtn", DOLAN_CONFIG.loginButton);
-  setTxt("tabBtnRincian", DOLAN_CONFIG.tabRincian);
-  setTxt("tabBtnTransfer", DOLAN_CONFIG.tabTransfer);
-  setTxt("tabBtnRundown", DOLAN_CONFIG.tabRundown);
-  setTxt("rundownTitle", DOLAN_CONFIG.rundownTitle);
-  setTxt("rundownSubtitle", DOLAN_CONFIG.rundownSubtitle);
-
-  // Kategori
-  populateCategories();
-
-  // Warna (hanya variabel CSS)
-  if (DOLAN_CONFIG.primaryColor) {
-    document.documentElement.style.setProperty("--warna-utama", DOLAN_CONFIG.primaryColor);
-  }
-  if (DOLAN_CONFIG.backgroundColor) {
-    document.documentElement.style.setProperty("--warna-latar", DOLAN_CONFIG.backgroundColor);
-  }
-}
-
-function populateCategories() {
-  const sel = document.getElementById("inputKategori");
-  if (!sel || !Array.isArray(DOLAN_CONFIG.categories)) return;
-
-  sel.innerHTML = DOLAN_CONFIG.categories
-    .map(c => `<option value="${escapeHtml(c.value)}">${escapeHtml(c.label)}</option>`)
-    .join("");
-
-  if (DOLAN_CONFIG.defaultCategory &&
-      DOLAN_CONFIG.categories.some(c => c.value === DOLAN_CONFIG.defaultCategory)) {
-    sel.value = DOLAN_CONFIG.defaultCategory;
-  }
+function toggleDarkMode() {
+  const isDark = document.documentElement.classList.toggle("dark");
+  try {
+    localStorage.setItem(DARK_MODE_KEY, isDark ? "1" : "0");
+  } catch (e) {}
+  const btn = document.getElementById("btnDarkMode");
+  if (btn) btn.innerText = isDark ? "☀️" : "🌙";
 }
 
 const formatRupiah = (num) => {
@@ -136,6 +90,94 @@ function selectAllPeserta() {
   const checkboxes = document.querySelectorAll('input[name="pesertaCheck"]');
   const allChecked = Array.from(checkboxes).every(cb => cb.checked);
   checkboxes.forEach(cb => cb.checked = !allChecked);
+}
+
+
+// ==========================================
+// ZONA 2C: TERAPKAN KONFIGURASI (config.js)
+// ==========================================
+function applyConfig() {
+  document.title = DOLAN_CONFIG.appTitle;
+  const setTxt = (id, txt) => {
+    const el = document.getElementById(id);
+    if (el && txt) el.innerText = txt;
+  };
+  setTxt("appHeaderTitle", DOLAN_CONFIG.appHeaderTitle);
+  setTxt("loginTitle", DOLAN_CONFIG.loginTitle);
+  setTxt("loginDescription", DOLAN_CONFIG.loginDescription);
+  setTxt("loginSubmitBtn", DOLAN_CONFIG.loginButton);
+  setTxt("tabBtnRincian", DOLAN_CONFIG.tabRincian);
+  setTxt("tabBtnTransfer", DOLAN_CONFIG.tabTransfer);
+  setTxt("tabBtnRundown", DOLAN_CONFIG.tabRundown);
+  setTxt("rundownTitle", DOLAN_CONFIG.rundownTitle);
+  setTxt("rundownSubtitle", DOLAN_CONFIG.rundownSubtitle);
+
+  populateCategories();
+
+  if (DOLAN_CONFIG.primaryColor) {
+    document.documentElement.style.setProperty("--warna-utama", DOLAN_CONFIG.primaryColor);
+  }
+  if (DOLAN_CONFIG.backgroundColor) {
+    document.documentElement.style.setProperty("--warna-latar", DOLAN_CONFIG.backgroundColor);
+  }
+}
+
+function populateCategories() {
+  const sel = document.getElementById("inputKategori");
+  if (!sel || !Array.isArray(DOLAN_CONFIG.categories)) return;
+
+  sel.innerHTML = DOLAN_CONFIG.categories
+    .map(c => `<option value="${escapeHtml(c.value)}">${escapeHtml(c.label)}</option>`)
+    .join("");
+
+  if (DOLAN_CONFIG.defaultCategory &&
+      DOLAN_CONFIG.categories.some(c => c.value === DOLAN_CONFIG.defaultCategory)) {
+    sel.value = DOLAN_CONFIG.defaultCategory;
+  }
+}
+
+
+// ==========================================
+// ZONA 2D: BANNER & UI MODE OFFLINE
+// ==========================================
+function showOfflineBanner(ts) {
+  let el = document.getElementById("offlineBanner");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "offlineBanner";
+    el.className = "fixed top-0 left-0 right-0 z-[100] bg-amber-100 border-b border-amber-300 text-amber-800 text-xs px-4 py-2 text-center shadow-sm";
+    document.body.prepend(el);
+  }
+  const d = ts ? new Date(ts) : null;
+  const waktu = d ? d.toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" }) : "";
+  el.innerText = waktu
+    ? `📴 Sedang Offline — menampilkan data terakhir dari ${waktu}. Perubahan tidak akan tersimpan.`
+    : "📴 Sedang Offline — menampilkan data terakhir yang tersimpan.";
+}
+
+function hideOfflineBanner() {
+  const el = document.getElementById("offlineBanner");
+  if (el) el.remove();
+}
+
+// Sembunyikan tombol tambah saat offline, tampilkan label "Offline"
+function setOfflineUI(isOffline) {
+  const btnExpense = document.getElementById("btnToggleForm");
+  const btnRundown = document.getElementById("btnToggleRundownForm");
+  const tagExpense = document.getElementById("offlineTagExpense");
+  const tagRundown = document.getElementById("offlineTagRundown");
+
+  if (btnExpense) btnExpense.classList.toggle("hidden", isOffline);
+  if (btnRundown) btnRundown.classList.toggle("hidden", isOffline);
+  if (tagExpense) tagExpense.classList.toggle("hidden", !isOffline);
+  if (tagRundown) tagRundown.classList.toggle("hidden", !isOffline);
+
+  // Kalau sedang offline, tutup form yang mungkin sedang terbuka
+  if (isOffline) {
+    const formSec = document.getElementById("formSection");
+    if (formSec && !formSec.classList.contains("hidden")) formSec.classList.add("hidden");
+    closeRundownForm();
+  }
 }
 
 
@@ -296,11 +338,9 @@ function enterAs(name) {
   renderRundown();
 }
 
-// Perbarui isi tampilan setelah data dimuat ulang, TANPA mereset pilihan pengguna
-// (mode "Lihat semua orang" tetap, dan form yang sedang diisi tidak terhapus).
 function refreshViews(name) {
   const sig = globalPeserta.join("|");
-  if (sig !== lastPesertaSig) {   // form hanya dibangun ulang kalau daftar nama berubah
+  if (sig !== lastPesertaSig) {
     setupPeopleUI();
     lastPesertaSig = sig;
   }
@@ -334,14 +374,12 @@ function logoutUser() {
 // ==========================================
 // ZONA 3: KOMUNIKASI API
 // ==========================================
-let isFetching = false;     // ada permintaan data yang sedang berjalan
-let pendingReload = null;   // permintaan muat ulang yang menunggu (mis. setelah simpan saat polling berjalan)
-let lastDataSig = "";       // sidik jari data terakhir, untuk melewati render kalau tidak ada perubahan
+let isFetching = false;
+let pendingReload = null;
+let lastDataSig = "";
 
 async function loadData(silent = false) {
-  // Kalau masih ada permintaan berjalan, antrekan satu muat ulang susulan
-  // supaya hasil simpan/hapus tidak tertimpa data lama dari polling.
- if (isFetching) {
+  if (isFetching) {
     pendingReload = { silent: silent && (pendingReload ? pendingReload.silent : true) };
     return;
   }
@@ -373,7 +411,6 @@ async function loadData(silent = false) {
       globalRundown = data.rundown || [];
       globalTransfer = data.transfer || [];
 
-      // Simpan salinan ke localStorage untuk fallback offline
       try {
         localStorage.setItem(OFFLINE_DATA_KEY, JSON.stringify({
           peserta: globalPeserta,
@@ -385,6 +422,7 @@ async function loadData(silent = false) {
       } catch (e) {}
 
       hideOfflineBanner();
+      setOfflineUI(false);
 
       const savedUser = getCurrentUser();
       if (savedUser && globalPeserta.includes(savedUser)) {
@@ -400,7 +438,6 @@ async function loadData(silent = false) {
       tableEl.classList.remove("hidden");
     }
   } catch (err) {
-    // === OFFLINE / GAGAL FETCH: coba pakai data terakhir dari localStorage ===
     if (navigator.onLine) console.error(err);
 
     let offline = null;
@@ -427,6 +464,7 @@ async function loadData(silent = false) {
       loadingEl.classList.add("hidden");
       tableEl.classList.remove("hidden");
       showOfflineBanner(offline.ts);
+      setOfflineUI(true);
     } else {
       if (!silent) {
         const pesan = navigator.onLine
@@ -435,6 +473,7 @@ async function loadData(silent = false) {
         loadingEl.innerText = pesan;
         document.getElementById("loginLoading").innerText = pesan;
       }
+      setOfflineUI(!navigator.onLine);
     }
   } finally {
     isFetching = false;
@@ -447,28 +486,34 @@ async function loadData(silent = false) {
 }
 
 // ---------- PEMBARUAN OTOMATIS ----------
-// Google Sheets tidak mengirim notifikasi, jadi halaman mengecek data berkala.
 const AUTO_REFRESH_MS = DOLAN_CONFIG.autoRefreshMs || 20000;
 let lastAutoRefresh = 0;
 
 function autoRefresh() {
-  if (document.hidden) return;                                              // tab tidak sedang dilihat
-  if (isFetching) return;                                                   // masih ada permintaan berjalan
-  if (document.getElementById("appContent").classList.contains("hidden")) return; // layar pilih nama
+  if (document.hidden) return;
+  if (isFetching) return;
+  if (document.getElementById("appContent").classList.contains("hidden")) return;
   const btn = document.getElementById("btnSubmit");
-  if (btn && btn.disabled) return;                                          // sedang menyimpan
-  if (pendingTransferUpdates > 0) return;                                   // sedang menyimpan centang transfer
+  if (btn && btn.disabled) return;
+  if (pendingTransferUpdates > 0) return;
   lastAutoRefresh = Date.now();
   loadData(true);
 }
 
 setInterval(autoRefresh, AUTO_REFRESH_MS);
 
-// Saat kembali ke tab / aplikasi dibuka lagi, langsung segarkan (kalau sudah lebih dari 5 detik)
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && Date.now() - lastAutoRefresh > 5000) autoRefresh();
 });
-window.addEventListener("online", autoRefresh);
+
+window.addEventListener("online", () => {
+  setOfflineUI(false);
+  autoRefresh();
+});
+
+window.addEventListener("offline", () => {
+  setOfflineUI(true);
+});
 
 document.getElementById("expenseForm").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -557,7 +602,6 @@ function setupPeopleUI() {
     optBayar.innerText = nama;
     pembayarSelect.appendChild(optBayar);
 
-    // Checkbox untuk mode Bagi Rata
     const label = document.createElement("label");
     label.className = "flex items-center space-x-2 text-sm text-slate-700 cursor-pointer";
     label.innerHTML = `
@@ -566,7 +610,6 @@ function setupPeopleUI() {
     `;
     checkboxContainer.appendChild(label);
 
-    // Input Nominal per Orang untuk mode Makan
     if (makanContainer) {
       const rowDiv = document.createElement("div");
       rowDiv.className = "flex items-center justify-between gap-3 bg-white px-3 py-2 rounded-lg border border-slate-200";
@@ -667,7 +710,7 @@ function renderTable(highlightName) {
 
 
 // ==========================================
-// ZONA 5: RUNDOWN (Tersinkron ke Sheet "Rundown")
+// ZONA 5: RUNDOWN
 // ==========================================
 function safeUrl(u) {
   const s = String(u || "").trim();
@@ -840,7 +883,7 @@ async function submitRundownForm(e) {
 
 
 // ==========================================
-// ZONA 6: REKAP TRANSFER (Mendukung Bagi Rata & Beda per Orang)
+// ZONA 6: REKAP TRANSFER
 // ==========================================
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -937,14 +980,12 @@ function hitungPorsiPribadi() {
 
 const openSections = {};
 
-// ---------- STATUS TRANSFER (disimpan di sheet "Transfer", dibagi ke semua orang) ----------
 let pendingTransferUpdates = 0;
 
 function getTransferRecord(dari, ke) {
   return globalTransfer.find(r => r.dari === dari && r.ke === ke) || null;
 }
 
-// Status satu pasangan. Centang hanya berlaku kalau jumlah yang ditandai sama dengan utang sekarang.
 function statusTransfer(g) {
   const rec = getTransferRecord(g.dari, g.ke);
   const cocok = !!rec && Number(rec.jumlah) === g.total;
@@ -964,7 +1005,6 @@ function teksStatus(g, st) {
   return { teks: "Belum transfer", warna: "text-slate-400" };
 }
 
-// jenis: "keluar" (pemilik kartu = pengirim) atau "masuk" (pemilik kartu = penerima)
 function rincianBlock(namaLawan, g, warna, jenis, allowCheck) {
   const st = statusTransfer(g);
   const selesai = st.sudahTF && st.sudahTerima;
@@ -1050,7 +1090,6 @@ function personCard(nama, porsi, groups, allowCheck) {
     </div>`;
 }
 
-// Progres = jumlah pasangan yang sudah selesai dua sisi (sudah tf DAN sudah diterima)
 function refreshProgress() {
   document.querySelectorAll("#transferSummary details[data-skey]").forEach(d => {
     const el = d.querySelector(".tf-progress");
@@ -1074,7 +1113,6 @@ function renderTransfer() {
 
   renderTidakDihitung();
 
-  // Kartu sendiri selalu di atas; centang hanya aktif di kartu sendiri
   const lain = Object.keys(porsiMap).filter(n => n !== me).sort();
   const names = showAllTransfer ? [me, ...lain] : [me];
 
@@ -1097,7 +1135,6 @@ function toggleShowAllTransfer() {
   renderTransfer();
 }
 
-// Centang: tampil langsung (optimistis), disimpan ke sheet, dikembalikan kalau gagal
 document.getElementById("transferSummary").addEventListener("change", async (e) => {
   const cb = e.target;
   if (!cb.classList || !cb.classList.contains("tf-check")) return;
@@ -1119,7 +1156,7 @@ document.getElementById("transferSummary").addEventListener("change", async (e) 
     rec = { dari, ke, jumlah, sudahTF: "n", sudahTerima: "n", tfOleh: "", terimaOleh: "" };
     globalTransfer.push(rec);
   }
-  if (Number(rec.jumlah) !== jumlah) {   // utang berubah sejak terakhir ditandai: sisi lain ikut reset
+  if (Number(rec.jumlah) !== jumlah) {
     rec.jumlah = jumlah;
     rec.sudahTF = "n"; rec.sudahTerima = "n"; rec.tfOleh = ""; rec.terimaOleh = "";
   }
@@ -1144,7 +1181,7 @@ document.getElementById("transferSummary").addEventListener("change", async (e) 
     alert("Gagal menyimpan status transfer: " + err.message);
   } finally {
     pendingTransferUpdates--;
-    if (pendingTransferUpdates === 0) loadData(true);   // sinkron ulang dengan sheet
+    if (pendingTransferUpdates === 0) loadData(true);
   }
 });
 
