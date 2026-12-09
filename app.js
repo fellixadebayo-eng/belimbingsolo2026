@@ -691,7 +691,7 @@ function renderTable(highlightName) {
           Peserta: ${escapeHtml(tampilanPeserta)}
           ${catatan}
         </div>
-        <div class="text-[11px] text-slate-400 mt-0.5">📅 ${formatDate(row.Tanggal)}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5"> ${formatDate(row.Tanggal)}</div>
       </td>
       <td class="py-3 px-2 text-slate-600 align-top whitespace-nowrap">${escapeHtml(row.Pembayar)}</td>
       <td class="py-3 px-2 text-right font-semibold text-slate-800 whitespace-nowrap align-top">${formatRupiah(nominal)}</td>
