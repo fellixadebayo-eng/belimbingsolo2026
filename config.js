@@ -5,7 +5,7 @@
 
 const CONFIG = {
   // 1. KONEKSI BACKEND (Google Apps Script Web App URL)
-  API_URL: "PASTE_URL_EXEC_KAMU_DISINI",
+  API_URL:  "https://script.google.com/macros/s/AKfycbxtI6Op6wAwOQo-AuIis29we4RsHPYQ4EqsoGD52qpnrxjg5uiVmb25RPXn7TY0Mzso/exec",
 
   // 2. IDENTITAS TRIP (Otomatis menggantikan teks di Title, Login Gate, & Header)
   JUDUL_HALAMAN: "Catatan Pengeluaran Surakarta",
