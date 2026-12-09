@@ -390,8 +390,11 @@ async function loadData(silent = false) {
   } catch (err) {
     console.error(err);
     if (!silent) {
-      loadingEl.innerText = "Gagal memuat data. Pastikan URL API sudah benar.";
-      document.getElementById("loginLoading").innerText = "Gagal memuat daftar nama. Coba refresh halaman.";
+      const pesan = navigator.onLine
+        ? "Gagal memuat data. Pastikan URL API sudah benar."
+        : "Kamu sedang offline. Data terakhir tidak bisa dimuat — sambungkan internet lalu refresh.";
+      loadingEl.innerText = pesan;
+      document.getElementById("loginLoading").innerText = pesan;
     }
   } finally {
     isFetching = false;
