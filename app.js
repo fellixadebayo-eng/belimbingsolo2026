@@ -42,27 +42,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
 // ==========================================
-// ZONA 2: FUNGSI BANTUAN & MODE MALAM (HELPERS)
+// ZONA 2D: BANNER MODE OFFLINE
 // ==========================================
-function initDarkMode() {
-  let isDark = false;
-  try {
-    isDark = localStorage.getItem(DARK_MODE_KEY) === "1";
-  } catch (e) {}
-  document.documentElement.classList.toggle("dark", isDark);
-  const btn = document.getElementById("btnDarkMode");
-  if (btn) btn.innerText = isDark ? "☀️" : "🌙";
+function showOfflineBanner(ts) {
+  let el = document.getElementById("offlineBanner");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "offlineBanner";
+    el.className = "bg-amber-100 border border-amber-300 text-amber-800 text-xs px-4 py-2 rounded-lg text-center";
+    const app = document.getElementById("appContent");
+    if (app) app.prepend(el);
+  }
+  const d = ts ? new Date(ts) : null;
+  const waktu = d ? d.toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" }) : "";
+  el.innerText = waktu
+    ? `📴 Mode Offline — menampilkan data terakhir dari ${waktu}. Perubahan tidak akan tersimpan.`
+    : "📴 Mode Offline — menampilkan data terakhir yang tersimpan.";
 }
 
-function toggleDarkMode() {
-  const isDark = document.documentElement.classList.toggle("dark");
-  try {
-    localStorage.setItem(DARK_MODE_KEY, isDark ? "1" : "0");
-  } catch (e) {}
-  const btn = document.getElementById("btnDarkMode");
-  if (btn) btn.innerText = isDark ? "☀️" : "🌙";
+function hideOfflineBanner() {
+  const el = document.getElementById("offlineBanner");
+  if (el) el.remove();
 }
-
 // ==========================================
 // ZONA 2C: TERAPKAN KONFIGURASI (config.js)
 // ==========================================
