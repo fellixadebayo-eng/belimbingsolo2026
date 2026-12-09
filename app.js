@@ -18,6 +18,7 @@ let showAllTransfer = false;
 let currentSplitMode = "rata";
 let shownUser = null;
 let lastPesertaSig = "";
+let editRowId = null; // State untuk menyimpan ID baris yang sedang diedit
 
 document.addEventListener("DOMContentLoaded", () => {
   initDarkMode();
@@ -82,8 +83,18 @@ const formatDate = (dateStr) => {
 function toggleForm() {
   const sec = document.getElementById("formSection");
   sec.classList.toggle("hidden");
+  
   if (!sec.classList.contains("hidden")) {
+    if (editRowId === null) {
+      document.getElementById("expenseForm").reset();
+      document.getElementById("inputTanggal").valueAsDate = new Date();
+      const user = getCurrentUser();
+      if (user && globalPeserta.includes(user)) document.getElementById("inputPembayar").value = user;
+      document.querySelector("#expenseForm button[type='submit']").innerText = "Simpan Data";
+    }
     onKategoriChange();
+  } else {
+    editRowId = null; // Reset jika form ditutup manual
   }
 }
 
@@ -123,9 +134,6 @@ function applyConfig() {
   }
 }
 
-// ==========================================
-// ZONA 2E: DYNAMIC MANIFEST
-// ==========================================
 function applyDynamicManifest() {
   const c = DOLAN_CONFIG;
   const baseUrl = window.location.href;
@@ -207,7 +215,6 @@ function hideOfflineBanner() {
   if (el) el.remove();
 }
 
-// Sembunyikan tombol tambah saat offline, tampilkan label "Offline"
 function setOfflineUI(isOffline) {
   const btnExpense = document.getElementById("btnToggleForm");
   const btnRundown = document.getElementById("btnToggleRundownForm");
@@ -219,7 +226,6 @@ function setOfflineUI(isOffline) {
   if (tagExpense) tagExpense.classList.toggle("hidden", !isOffline);
   if (tagRundown) tagRundown.classList.toggle("hidden", !isOffline);
 
-  // Kalau sedang offline, tutup form yang mungkin sedang terbuka
   if (isOffline) {
     const formSec = document.getElementById("formSection");
     if (formSec && !formSec.classList.contains("hidden")) formSec.classList.add("hidden");
@@ -452,8 +458,6 @@ async function loadData(silent = false) {
     const tidakBerubah = silent && appTampil && sig === lastDataSig;
     lastDataSig = sig;
 
-    // Selalu sembunyikan banner & tampilkan tombol saat fetch berhasil,
-    // regardless data berubah atau tidak.
     hideOfflineBanner();
     setOfflineUI(false);
 
@@ -534,7 +538,6 @@ async function loadData(silent = false) {
   }
 }
 
-// ---------- PEMBARUAN OTOMATIS ----------
 const AUTO_REFRESH_MS = DOLAN_CONFIG.autoRefreshMs || 20000;
 let lastAutoRefresh = 0;
 
@@ -556,20 +559,18 @@ document.addEventListener("visibilitychange", () => {
 });
 
 window.addEventListener("online", () => {
-  hideOfflineBanner();     // ← tambahan: sembunyikan banner seketika
+  hideOfflineBanner();
   setOfflineUI(false);
   autoRefresh();
 });
 
 window.addEventListener("offline", () => {
-  // Baca timestamp data terakhir dari localStorage untuk ditampilkan di banner
   let ts = null;
   try {
     const raw = localStorage.getItem(OFFLINE_DATA_KEY);
     if (raw) ts = JSON.parse(raw).ts || null;
   } catch (e) {}
-
-  showOfflineBanner(ts);   // ← tampil instan
+  showOfflineBanner(ts);
   setOfflineUI(true);
 });
 
@@ -604,7 +605,8 @@ document.getElementById("expenseForm").addEventListener("submit", async (e) => {
   btnSubmit.innerText = "Menyimpan...";
 
   const payload = {
-    action: "create",
+    action: editRowId ? "update" : "create",
+    _row: editRowId ? Number(editRowId) : undefined,
     Tanggal: document.getElementById("inputTanggal").value,
     Item: document.getElementById("inputItem").value,
     Kategori: document.getElementById("inputKategori").value,
@@ -622,6 +624,7 @@ document.getElementById("expenseForm").addEventListener("submit", async (e) => {
       body: JSON.stringify(payload)
     });
 
+    editRowId = null; // Reset setelah simpan/update
     document.getElementById("expenseForm").reset();
     document.getElementById("inputTanggal").valueAsDate = new Date();
     const userSaatIni = getCurrentUser();
@@ -702,7 +705,7 @@ function renderTable(highlightName) {
   }
 
   if (globalPengeluaran.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada catatan pengeluaran.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400">Belum ada catatan pengeluaran.</td></tr>`;
     document.getElementById("totalAmount").innerText = "Rp 0";
     return;
   }
@@ -759,11 +762,68 @@ function renderTable(highlightName) {
       ${penanda(lunas, "text-green-600", "Lunas")}
       ${penanda(traktir, "text-amber-600", "Traktir")}
       <td class="py-3 px-2 text-right font-semibold text-slate-800 whitespace-nowrap align-top">${formatRupiah(nominal)}</td>
+      <td class="py-3 px-2 text-center align-top whitespace-nowrap">
+        <button onclick="editPengeluaran(${row._row})" class="text-blue-600 hover:text-blue-800 text-xs font-medium mr-2">Edit</button>
+        <button onclick="hapusPengeluaran(${row._row})" class="text-red-600 hover:text-red-800 text-xs font-medium">Hapus</button>
+      </td>
     `;
     tbody.appendChild(tr);
   });
 
   document.getElementById("totalAmount").innerText = formatRupiah(grandTotal);
+}
+
+function editPengeluaran(rowNum) {
+  const row = globalPengeluaran.find(r => Number(r._row) === Number(rowNum));
+  if (!row) return;
+
+  if (!confirm(`Yakin ingin mengedit pengeluaran "${row.Item}"?`)) return;
+
+  editRowId = rowNum;
+  const form = document.getElementById("expenseForm");
+  
+  document.getElementById("inputTanggal").value = row.Tanggal ? new Date(row.Tanggal).toISOString().split('T')[0] : "";
+  document.getElementById("inputItem").value = row.Item || "";
+  document.getElementById("inputKategori").value = row.Kategori || "Transport";
+  document.getElementById("inputNominal").value = row.Nominal || 0;
+  document.getElementById("inputPembayar").value = row.Pembayar || "";
+  document.getElementById("inputLunas").checked = isYes(row.Lunas);
+  document.getElementById("inputTraktir").checked = isYes(row.Traktir);
+
+  document.querySelectorAll('input[name="pesertaCheck"]').forEach(cb => cb.checked = false);
+  
+  const detailPeserta = parsePesertaDetail(row);
+  detailPeserta.forEach(p => {
+    const cb = document.querySelector(`input[name="pesertaCheck"][value="${p.nama}"]`);
+    if (cb) cb.checked = true;
+  });
+
+  document.querySelector("#expenseForm button[type='submit']").innerText = "Update Data";
+  
+  const sec = document.getElementById("formSection");
+  sec.classList.remove("hidden");
+  sec.scrollIntoView({ behavior: 'smooth' });
+  onKategoriChange();
+}
+
+async function hapusPengeluaran(rowNum) {
+  const row = globalPengeluaran.find(r => Number(r._row) === Number(rowNum));
+  if (!row) return;
+
+  if (!confirm(`Hapus pengeluaran "${row.Item}"? Data akan hilang permanen.`)) return;
+
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "delete", _row: Number(rowNum) })
+    });
+    const result = await res.json();
+    if (result.status !== "success") throw new Error(result.message || "Gagal menghapus.");
+    await loadData();
+  } catch (err) {
+    alert("Gagal menghapus data: " + err.message);
+  }
 }
 
 
@@ -1287,89 +1347,67 @@ function renderTidakDihitung() {
       <div class="divide-y divide-slate-100 mt-1">${rows}</div>
     </details>`;
 }
+
+
 // ==========================================
 // ZONA 7: PWA INSTALL POPUP
 // ==========================================
 let deferredPrompt = null;
 const INSTALL_HIDE_KEY = "dolan_hide_install_popup";
 
-// Deteksi apakah aplikasi sudah dibuka dalam mode standalone (sudah di-install)
 function isAppInstalled() {
   return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 }
 
-// Deteksi OS
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
 
-// 1. Event ini hanya jalan di Android/Desktop Chrome/Edge
 window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault(); // Tahan pop-up bawaan browser
-  deferredPrompt = e; // Simpan event untuk dipicu nanti
-  
-  // Jangan tampilkan jika user sudah menekan "Nanti" atau app sudah terinstall
+  e.preventDefault();
+  deferredPrompt = e;
   if (!localStorage.getItem(INSTALL_HIDE_KEY) && !isAppInstalled()) {
-    setTimeout(showInstallPopup, 3000); // Munculkan setelah 3 detik
+    setTimeout(showInstallPopup, 3000);
   }
 });
 
-// 2. Tampilkan pop-up
 function showInstallPopup() {
   if (isAppInstalled()) return;
-  
   const popup = document.getElementById("installPopup");
   if (!popup) return;
   
   if (isIOS) {
-    // Jika iOS, sembunyikan tombol install, tampilkan panduan teks
     document.getElementById("installBtnWrapper").classList.add("hidden");
     document.getElementById("iosGuide").classList.remove("hidden");
     document.getElementById("installTitle").innerText = "Install di iPhone";
-    popup.classList.remove("hidden");
-  } else if (deferredPrompt) {
-    // Jika Android/Desktop, tampilkan tombol install normal
+  } else {
     document.getElementById("installBtnWrapper").classList.remove("hidden");
     document.getElementById("iosGuide").classList.add("hidden");
-    popup.classList.remove("hidden");
   }
+  popup.classList.remove("hidden");
 }
 
-// 3. Tombol Install diklik (Android/Desktop)
 async function triggerInstall() {
   if (!deferredPrompt) return;
-  
-  deferredPrompt.prompt(); // Panggil pop-up bawaan OS
+  deferredPrompt.prompt();
   const { outcome } = await deferredPrompt.userChoice;
-  
   if (outcome === 'accepted') {
-    console.log('User menerima install');
     closeInstallPopup();
-  } else {
-    console.log('User menolak install');
   }
   deferredPrompt = null;
 }
 
-// 4. Tombol tutup / "Nanti" diklik
 function closeInstallPopup() {
   document.getElementById("installPopup").classList.add("hidden");
-  // Ingat pilihan user selama 7 hari (agar tidak muncul terus-terusan)
   localStorage.setItem(INSTALL_HIDE_KEY, Date.now().toString()); 
 }
 
-// 5. Jika berhasil terinstall
 window.addEventListener('appinstalled', () => {
   closeInstallPopup();
   deferredPrompt = null;
-  console.log('PWA berhasil di-install!');
 });
 
-// 6. Khusus iOS: Karena event beforeinstallprompt tidak jalan, kita panggil manual
-// saat halaman dimuat (setelah 5 detik)
 if (isIOS && !isAppInstalled()) {
-  // Cek apakah 7 hari sudah lewat
   const hideTime = localStorage.getItem(INSTALL_HIDE_KEY);
   const isExpired = hideTime ? (Date.now() - Number(hideTime) > 7 * 24 * 60 * 60 * 1000) : true;
-  
   if (isExpired) {
     setTimeout(showInstallPopup, 5000); 
   }
