@@ -9,16 +9,12 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="style.css">
   
-  <!-- Favicon & PWA (SUDAH DIPERBARUI KE FOLDER ASSETS) -->
+  <!-- Favicon & PWA -->
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png">
   <link rel="icon" href="assets/favicon.ico" sizes="any">
-  
-  <!-- Manifest (Asumsi file site.webmanifest ada di root, bukan di dalam assets) -->
   <link rel="manifest" href="site.webmanifest">
-  
-  <!-- Warna Tema -->
   <meta name="theme-color" content="#2563eb">
 </head>
 <body class="bg-slate-100 text-slate-800 p-4 md:p-8 font-sans">
@@ -62,7 +58,7 @@
           class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-3.5 py-2.5 rounded-lg text-sm transition border border-slate-200">
           🌙
         </button>
-        <span id="offlineTagExpense" class="hidden text-xs text-amber-700 bg-amber-100 border border-amber-300 px-3 py-2 rounded-lg font-medium whitespace-nowrap">Offline</span>
+        <span id="offlineTagExpense" class="hidden text-xs text-amber-700 bg-amber-100 border border-amber-300 px-3 py-2 rounded-lg font-medium whitespace-nowrap">📴 Offline</span>
         <button type="button" onclick="toggleForm()" id="btnToggleForm"
           class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg text-sm transition shadow-sm whitespace-nowrap">
           + Catat Pengeluaran
@@ -228,6 +224,7 @@
               <th class="py-3 px-2 text-center">Lunas</th>
               <th class="py-3 px-2 text-center">Traktir</th>
               <th class="py-3 px-2 text-right" id="amountColHeader">Total</th>
+              <th class="py-3 px-2 text-center">Aksi</th> <!-- KOLOM BARU -->
             </tr>
           </thead>
           <tbody id="expenseList" class="divide-y divide-slate-100"></tbody>
@@ -260,7 +257,7 @@
             <h2 id="rundownTitle" class="text-lg font-bold text-slate-800">Run Down Perjalanan</h2>
             <p id="rundownSubtitle" class="text-xs text-slate-500">Tersinkron langsung dengan sheet Rundown</p>
           </div>
-          <span id="offlineTagRundown" class="hidden text-xs text-amber-700 bg-amber-100 border border-amber-300 px-3 py-2 rounded-lg font-medium whitespace-nowrap">Offline</span>
+          <span id="offlineTagRundown" class="hidden text-xs text-amber-700 bg-amber-100 border border-amber-300 px-3 py-2 rounded-lg font-medium whitespace-nowrap">📴 Offline</span>
           <button onclick="openRundownForm()" id="btnToggleRundownForm"
             class="text-sm bg-blue-600 hover:bg-blue-700 text-white font-medium px-3.5 py-2 rounded-lg transition shadow-sm">
             + Tambah Agenda
@@ -297,7 +294,7 @@
             <button type="submit" id="btnRundownSubmit" class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-5 py-2 rounded-lg text-sm transition">
               Simpan Agenda
             </button>
-          </div> 
+          </div>
         </form>
 
         <div id="rundownList" class="space-y-2.5"></div>
@@ -305,6 +302,7 @@
     </section>
 
   </div>
+
   <!-- CUSTOM PWA INSTALL POPUP -->
   <div id="installPopup" class="hidden fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 bg-white p-5 rounded-xl shadow-2xl border border-slate-200 z-[999] fade-in">
     <div class="flex items-start gap-4">
@@ -335,9 +333,10 @@
       <p>2. Gulir ke bawah dan pilih <strong>"Add to Home Screen"</strong>.</p>
     </div>
   </div>
+
   <script src="config.js"></script>
   <script src="app.js"></script>
-    <script>
+  <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("./sw.js")
