@@ -22,6 +22,7 @@ let lastPesertaSig = "";
 document.addEventListener("DOMContentLoaded", () => {
   initDarkMode();
   applyConfig();
+  applyDynamicManifest(); 
   setOfflineUI(!navigator.onLine);
 
   document.getElementById("inputTanggal").valueAsDate = new Date();
@@ -120,6 +121,50 @@ function applyConfig() {
   if (DOLAN_CONFIG.backgroundColor) {
     document.documentElement.style.setProperty("--warna-latar", DOLAN_CONFIG.backgroundColor);
   }
+}
+// ==========================================
+// ZONA 2E: DYNAMIC MANIFEST
+// ==========================================
+function applyDynamicManifest() {
+  const c = DOLAN_CONFIG;
+  
+  const manifest = {
+    name: c.appTitle || "Aplikasi",
+    short_name: c.shortName || c.appTitle || "App",
+    description: c.description || "Aplikasi catatan",
+    start_url: "./index.html",
+    scope: "./",
+    display: "standalone",
+    orientation: "portrait",
+    background_color: c.backgroundColor || "#f1f5f9",
+    theme_color: c.primaryColor || "#2563eb",
+    lang: "id",
+    icons: [
+      { "src": "assets/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+      { "src": "assets/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+      { "src": "assets/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+      { "src": "assets/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ]
+  };
+
+  const blob = new Blob([JSON.stringify(manifest)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+
+  let link = document.querySelector('link[rel="manifest"]');
+  if (!link) {
+    link = document.createElement("link");
+    link.rel = "manifest";
+    document.head.appendChild(link);
+  }
+  link.href = url;
+
+  let meta = document.querySelector('meta[name="theme-color"]');
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.name = "theme-color";
+    document.head.appendChild(meta);
+  }
+  meta.content = c.primaryColor || "#2563eb";
 }
 
 function populateCategories() {
