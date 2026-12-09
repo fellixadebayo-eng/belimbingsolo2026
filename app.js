@@ -1188,6 +1188,45 @@ function personCard(nama, porsi, groups, allowCheck) {
 
   const border = keluar.length ? "border-red-200" : masuk.length ? "border-green-200" : "border-slate-200";
 
+  // === HITUNG STATISTIK FINANSIAL TAMBAHAN ===
+  let totalDibayar = 0;   // Berapa uang yang udah keluar (semua)
+  let dibayarUnpaid = 0;  // Berapa uang yang udah keluar (khusus yang belum lunas/traktir)
+  let bebanUnpaid = 0;    // Berapa jatah kita (khusus yang belum lunas/traktir)
+  
+  globalPengeluaran.forEach(row => {
+    const nominal = Number(row.Nominal) || 0;
+    if (!nominal) return;
+    
+    const pembayar = String(row.Pembayar || "").trim();
+    const lunas = isYes(row.Lunas);
+    const traktir = isYes(row.Traktir);
+    
+    // 1. Total semua yang pernah kita bayar
+    if (pembayar === nama) totalDibayar += nominal;
+    
+    // 2. Total untuk hitung status transfer (abaikan Lunas & Traktir)
+    if (!lunas && !traktir) {
+      if (pembayar === nama) dibayarUnpaid += nominal;
+      bebanUnpaid += porsiOrang(row, nama);
+    }
+  });
+  
+  const saldo = Math.round(dibayarUnpaid - bebanUnpaid);
+  const totalDibayarRound = Math.round(totalDibayar);
+  
+  // Tentukan teks dan warna status
+  let statusTeks, statusWarna;
+  if (saldo > 0) {
+    statusTeks = `Terima ${formatRupiah(saldo)}`;
+    statusWarna = "text-green-600"; // Hijau = masih ada yang harus transfer ke kita
+  } else if (saldo < 0) {
+    statusTeks = `Bayar ${formatRupiah(Math.abs(saldo))}`;
+    statusWarna = "text-red-600"; // Merah = kita masih ada utang
+  } else {
+    statusTeks = "Lunas ✓";
+    statusWarna = "text-slate-500"; // Abu-abu = sudah beres
+  }
+
   let body = "";
   if (keluar.length) body += sectionBlock(nama, "keluar", "Transfer ke :", keluar, "text-red-600", allowCheck);
   if (masuk.length) body += sectionBlock(nama, "masuk", "Terima dari :", masuk, "text-green-600", allowCheck);
@@ -1197,6 +1236,8 @@ function personCard(nama, porsi, groups, allowCheck) {
 
   return `
     <div class="bg-white p-6 rounded-xl shadow-sm border ${border}">
+      
+      <!-- Header: Nama & Total Beban Pribadi -->
       <div class="flex items-start justify-between gap-3">
         <h2 class="text-base font-bold text-slate-900">${escapeHtml(nama)}</h2>
         <div class="text-right">
@@ -1204,6 +1245,20 @@ function personCard(nama, porsi, groups, allowCheck) {
           <div class="text-lg font-bold text-blue-600">${formatRupiah(porsi)}</div>
         </div>
       </div>
+      
+      <!-- Kotak Ringkasan Finansial (BARU) -->
+      <div class="grid grid-cols-2 gap-2 mt-3 p-3 bg-slate-50 rounded-lg border border-slate-200">
+        <div>
+          <div class="text-[10px] font-semibold uppercase text-slate-500">💸 Total dibayar</div>
+          <div class="text-sm font-bold text-slate-800">${formatRupiah(totalDibayarRound)}</div>
+        </div>
+        <div>
+          <div class="text-[10px] font-semibold uppercase text-slate-500">📊 Status transfer</div>
+          <div class="text-sm font-bold ${statusWarna}">${statusTeks}</div>
+        </div>
+      </div>
+      
+      <!-- List Transfer -->
       ${body}
     </div>`;
 }
