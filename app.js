@@ -9,7 +9,7 @@ const API_URL = DOLAN_CONFIG.apiUrl;
 
 const CURRENT_USER_KEY = "dolan_current_user_v1";
 const DARK_MODE_KEY = "dolan_dark_mode_v1";
-
+const OFFLINE_DATA_KEY = "dolan_offline_data_v1";
 let globalPeserta = [];
 let globalPengeluaran = [];
 let globalRundown = [];
@@ -340,7 +340,7 @@ let lastDataSig = "";       // sidik jari data terakhir, untuk melewati render k
 async function loadData(silent = false) {
   // Kalau masih ada permintaan berjalan, antrekan satu muat ulang susulan
   // supaya hasil simpan/hapus tidak tertimpa data lama dari polling.
-  if (isFetching) {
+ if (isFetching) {
     pendingReload = { silent: silent && (pendingReload ? pendingReload.silent : true) };
     return;
   }
@@ -359,8 +359,6 @@ async function loadData(silent = false) {
     const res = await fetch(API_URL);
     const data = await res.json();
 
-    // Ada centang transfer yang sedang disimpan: jangan timpa tampilan dengan data lama.
-    // Muat ulang susulan dijalankan otomatis setelah penyimpanan selesai.
     if (silent && pendingTransferUpdates > 0) return;
 
     const sig = JSON.stringify([data.peserta, data.pengeluaran, data.rundown, data.transfer]);
@@ -373,6 +371,19 @@ async function loadData(silent = false) {
       globalPengeluaran = data.pengeluaran || [];
       globalRundown = data.rundown || [];
       globalTransfer = data.transfer || [];
+
+      // Simpan salinan ke localStorage untuk fallback offline
+      try {
+        localStorage.setItem(OFFLINE_DATA_KEY, JSON.stringify({
+          peserta: globalPeserta,
+          pengeluaran: globalPengeluaran,
+          rundown: globalRundown,
+          transfer: globalTransfer,
+          ts: Date.now()
+        }));
+      } catch (e) {}
+
+      hideOfflineBanner();
 
       const savedUser = getCurrentUser();
       if (savedUser && globalPeserta.includes(savedUser)) {
@@ -388,13 +399,41 @@ async function loadData(silent = false) {
       tableEl.classList.remove("hidden");
     }
   } catch (err) {
-    console.error(err);
-    if (!silent) {
-      const pesan = navigator.onLine
-        ? "Gagal memuat data. Pastikan URL API sudah benar."
-        : "Kamu sedang offline. Data terakhir tidak bisa dimuat — sambungkan internet lalu refresh.";
-      loadingEl.innerText = pesan;
-      document.getElementById("loginLoading").innerText = pesan;
+    // === OFFLINE / GAGAL FETCH: coba pakai data terakhir dari localStorage ===
+    if (navigator.onLine) console.error(err);
+
+    let offline = null;
+    try {
+      const raw = localStorage.getItem(OFFLINE_DATA_KEY);
+      if (raw) offline = JSON.parse(raw);
+    } catch (e) {}
+
+    if (offline && Array.isArray(offline.peserta) && offline.peserta.length > 0) {
+      globalPeserta = offline.peserta;
+      globalPengeluaran = offline.pengeluaran || [];
+      globalRundown = offline.rundown || [];
+      globalTransfer = offline.transfer || [];
+
+      const savedUser = getCurrentUser();
+      const appTampil = !document.getElementById("appContent").classList.contains("hidden");
+      if (savedUser && globalPeserta.includes(savedUser)) {
+        if (appTampil && shownUser === savedUser) refreshViews(savedUser);
+        else enterAs(savedUser);
+      } else {
+        showGate();
+      }
+
+      loadingEl.classList.add("hidden");
+      tableEl.classList.remove("hidden");
+      showOfflineBanner(offline.ts);
+    } else {
+      if (!silent) {
+        const pesan = navigator.onLine
+          ? "Gagal memuat data. Pastikan URL API sudah benar."
+          : "Kamu sedang offline dan belum ada data tersimpan. Sambungkan internet sekali untuk memuat data awal.";
+        loadingEl.innerText = pesan;
+        document.getElementById("loginLoading").innerText = pesan;
+      }
     }
   } finally {
     isFetching = false;
