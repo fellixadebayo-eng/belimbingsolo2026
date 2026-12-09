@@ -515,6 +515,14 @@ window.addEventListener("online", () => {
 });
 
 window.addEventListener("offline", () => {
+  // Baca timestamp data terakhir dari localStorage untuk ditampilkan di banner
+  let ts = null;
+  try {
+    const raw = localStorage.getItem(OFFLINE_DATA_KEY);
+    if (raw) ts = JSON.parse(raw).ts || null;
+  } catch (e) {}
+
+  showOfflineBanner(ts);   // ← tampil instan
   setOfflineUI(true);
 });
 
