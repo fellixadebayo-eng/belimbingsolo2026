@@ -11,6 +11,8 @@ let globalPengeluaran = [];
 let globalRundown = [];
 let showAllTransfer = false;
 let currentSplitMode = "rata"; // "rata" atau "makan"
+let shownUser = null;      // nama yang sedang tampil di aplikasi
+let lastPesertaSig = "";   // penanda daftar peserta terakhir (untuk deteksi perubahan)
 
 document.addEventListener("DOMContentLoaded", () => {
   initDarkMode();
@@ -225,6 +227,8 @@ function showGate() {
 function enterAs(name) {
   setCurrentUser(name);
   showAllTransfer = false;
+  shownUser = name;
+  lastPesertaSig = globalPeserta.join("|");
 
   document.getElementById("currentUserBadge").innerText = name;
   document.getElementById("currentUserFilterLabel").innerText = "Semua Transaksi";
@@ -234,6 +238,20 @@ function enterAs(name) {
   document.getElementById("appContent").classList.remove("hidden");
 
   setupPeopleUI();
+  renderTable(name);
+  renderTransfer();
+  renderRundown();
+}
+
+// Perbarui isi tampilan setelah data dimuat ulang, TANPA mereset pilihan pengguna
+// (mode "Lihat semua orang" tetap, dan form yang sedang diisi tidak terhapus).
+function refreshViews(name) {
+  const sig = globalPeserta.join("|");
+  if (sig !== lastPesertaSig) {   // form hanya dibangun ulang kalau daftar nama berubah
+    setupPeopleUI();
+    lastPesertaSig = sig;
+  }
+  document.getElementById("currentUserBadge").innerText = name;
   renderTable(name);
   renderTransfer();
   renderRundown();
@@ -252,6 +270,7 @@ function logoutUser() {
 
   setCurrentUser(null);
   showAllTransfer = false;
+  shownUser = null;
   try { localStorage.removeItem(PAID_STORAGE_KEY); } catch (e) {}
 
   document.getElementById("loginNameSelect").value = "";
@@ -264,7 +283,19 @@ function logoutUser() {
 // ==========================================
 // ZONA 3: KOMUNIKASI API
 // ==========================================
+let isFetching = false;     // ada permintaan data yang sedang berjalan
+let pendingReload = null;   // permintaan muat ulang yang menunggu (mis. setelah simpan saat polling berjalan)
+let lastDataSig = "";       // sidik jari data terakhir, untuk melewati render kalau tidak ada perubahan
+
 async function loadData(silent = false) {
+  // Kalau masih ada permintaan berjalan, antrekan satu muat ulang susulan
+  // supaya hasil simpan/hapus tidak tertimpa data lama dari polling.
+  if (isFetching) {
+    pendingReload = { silent: silent && (pendingReload ? pendingReload.silent : true) };
+    return;
+  }
+  isFetching = true;
+
   const loadingEl = document.getElementById("loading");
   const tableEl = document.getElementById("tableContainer");
 
@@ -278,28 +309,67 @@ async function loadData(silent = false) {
     const res = await fetch(API_URL);
     const data = await res.json();
 
-    globalPeserta = data.peserta || [];
-    globalPengeluaran = data.pengeluaran || [];
-    globalRundown = data.rundown || [];
+    const sig = JSON.stringify([data.peserta, data.pengeluaran, data.rundown]);
+    const appTampil = !document.getElementById("appContent").classList.contains("hidden");
+    const tidakBerubah = silent && appTampil && sig === lastDataSig;
+    lastDataSig = sig;
 
-    const savedUser = getCurrentUser();
-    if (savedUser && globalPeserta.includes(savedUser)) {
-      enterAs(savedUser);
-    } else {
-      setCurrentUser(null);
-      showGate();
+    if (!tidakBerubah) {
+      globalPeserta = data.peserta || [];
+      globalPengeluaran = data.pengeluaran || [];
+      globalRundown = data.rundown || [];
+
+      const savedUser = getCurrentUser();
+      if (savedUser && globalPeserta.includes(savedUser)) {
+        if (appTampil && shownUser === savedUser) refreshViews(savedUser);
+        else enterAs(savedUser);
+      } else {
+        setCurrentUser(null);
+        shownUser = null;
+        showGate();
+      }
+
+      loadingEl.classList.add("hidden");
+      tableEl.classList.remove("hidden");
     }
-
-    loadingEl.classList.add("hidden");
-    tableEl.classList.remove("hidden");
   } catch (err) {
     console.error(err);
     if (!silent) {
       loadingEl.innerText = "Gagal memuat data. Pastikan URL API sudah benar.";
       document.getElementById("loginLoading").innerText = "Gagal memuat daftar nama. Coba refresh halaman.";
     }
+  } finally {
+    isFetching = false;
+    if (pendingReload) {
+      const p = pendingReload;
+      pendingReload = null;
+      loadData(p.silent);
+    }
   }
 }
+
+// ---------- PEMBARUAN OTOMATIS ----------
+// Google Sheets tidak mengirim notifikasi, jadi halaman mengecek data berkala.
+const AUTO_REFRESH_MS = 20000;
+let lastAutoRefresh = 0;
+
+function autoRefresh() {
+  if (document.hidden) return;                                              // tab tidak sedang dilihat
+  if (isFetching) return;                                                   // masih ada permintaan berjalan
+  if (document.getElementById("appContent").classList.contains("hidden")) return; // layar pilih nama
+  const btn = document.getElementById("btnSubmit");
+  if (btn && btn.disabled) return;                                          // sedang menyimpan
+  lastAutoRefresh = Date.now();
+  loadData(true);
+}
+
+setInterval(autoRefresh, AUTO_REFRESH_MS);
+
+// Saat kembali ke tab / aplikasi dibuka lagi, langsung segarkan (kalau sudah lebih dari 5 detik)
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && Date.now() - lastAutoRefresh > 5000) autoRefresh();
+});
+window.addEventListener("online", autoRefresh);
 
 document.getElementById("expenseForm").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -352,6 +422,10 @@ document.getElementById("expenseForm").addEventListener("submit", async (e) => {
 
     document.getElementById("expenseForm").reset();
     document.getElementById("inputTanggal").valueAsDate = new Date();
+    const userSaatIni = getCurrentUser();
+    if (userSaatIni && globalPeserta.includes(userSaatIni)) {
+      document.getElementById("inputPembayar").value = userSaatIni;
+    }
     document.getElementById("biayaLainWrapper").classList.add("hidden");
     setSplitMode("rata");
     toggleForm();
