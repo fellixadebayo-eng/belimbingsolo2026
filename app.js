@@ -405,6 +405,11 @@ async function loadData(silent = false) {
     const tidakBerubah = silent && appTampil && sig === lastDataSig;
     lastDataSig = sig;
 
+    // Selalu sembunyikan banner & tampilkan tombol saat fetch berhasil,
+    // regardless data berubah atau tidak.
+    hideOfflineBanner();
+    setOfflineUI(false);
+
     if (!tidakBerubah) {
       globalPeserta = data.peserta || [];
       globalPengeluaran = data.pengeluaran || [];
@@ -420,9 +425,6 @@ async function loadData(silent = false) {
           ts: Date.now()
         }));
       } catch (e) {}
-
-      hideOfflineBanner();
-      setOfflineUI(false);
 
       const savedUser = getCurrentUser();
       if (savedUser && globalPeserta.includes(savedUser)) {
@@ -507,6 +509,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 window.addEventListener("online", () => {
+  hideOfflineBanner();     // ← tambahan: sembunyikan banner seketika
   setOfflineUI(false);
   autoRefresh();
 });
