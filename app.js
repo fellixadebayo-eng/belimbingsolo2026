@@ -9,6 +9,7 @@ const DARK_MODE_KEY = "dolan_dark_mode_v1";
 let globalPeserta = [];
 let globalPengeluaran = [];
 let globalRundown = [];
+let globalTransfer = [];   // status sudah transfer / sudah terima (sheet "Transfer")
 let showAllTransfer = false;
 let currentSplitMode = "rata"; // "rata" atau "makan"
 let shownUser = null;      // nama yang sedang tampil di aplikasi
@@ -261,8 +262,7 @@ function logoutUser() {
   const pesan =
     "Yakin mau keluar?\n\n" +
     "Peringatan:\n" +
-    "• Semua centang \"Sudah TF\" di browser ini akan dihapus dan tidak bisa dikembalikan.\n" +
-    "• Data transaksi di Google Sheets tetap aman (tidak terhapus).\n" +
+    "• Data transaksi dan centang transfer di Google Sheets tetap aman (tidak terhapus).\n" +
     "• Rundown juga tetap aman (tersimpan di Google Sheets).\n\n" +
     "Klik OK untuk keluar, atau Cancel untuk tetap di sini.";
 
@@ -271,7 +271,6 @@ function logoutUser() {
   setCurrentUser(null);
   showAllTransfer = false;
   shownUser = null;
-  try { localStorage.removeItem(PAID_STORAGE_KEY); } catch (e) {}
 
   document.getElementById("loginNameSelect").value = "";
   document.getElementById("formSection").classList.add("hidden");
@@ -309,7 +308,11 @@ async function loadData(silent = false) {
     const res = await fetch(API_URL);
     const data = await res.json();
 
-    const sig = JSON.stringify([data.peserta, data.pengeluaran, data.rundown]);
+    // Ada centang transfer yang sedang disimpan: jangan timpa tampilan dengan data lama.
+    // Muat ulang susulan dijalankan otomatis setelah penyimpanan selesai.
+    if (silent && pendingTransferUpdates > 0) return;
+
+    const sig = JSON.stringify([data.peserta, data.pengeluaran, data.rundown, data.transfer]);
     const appTampil = !document.getElementById("appContent").classList.contains("hidden");
     const tidakBerubah = silent && appTampil && sig === lastDataSig;
     lastDataSig = sig;
@@ -318,6 +321,7 @@ async function loadData(silent = false) {
       globalPeserta = data.peserta || [];
       globalPengeluaran = data.pengeluaran || [];
       globalRundown = data.rundown || [];
+      globalTransfer = data.transfer || [];
 
       const savedUser = getCurrentUser();
       if (savedUser && globalPeserta.includes(savedUser)) {
@@ -359,6 +363,7 @@ function autoRefresh() {
   if (document.getElementById("appContent").classList.contains("hidden")) return; // layar pilih nama
   const btn = document.getElementById("btnSubmit");
   if (btn && btn.disabled) return;                                          // sedang menyimpan
+  if (pendingTransferUpdates > 0) return;                                   // sedang menyimpan centang transfer
   lastAutoRefresh = Date.now();
   loadData(true);
 }
@@ -836,24 +841,48 @@ function hitungPorsiPribadi() {
   return porsiMap;
 }
 
-const PAID_STORAGE_KEY = "dolan_sudah_tf_v1";
 const openSections = {};
 
-function loadPaid() {
-  try { return JSON.parse(localStorage.getItem(PAID_STORAGE_KEY)) || {}; } catch (e) { return {}; }
-}
-function savePaid(obj) {
-  try { localStorage.setItem(PAID_STORAGE_KEY, JSON.stringify(obj)); } catch (e) {}
-}
-const paidKey = (g) => `${g.dari}>${g.ke}|${g.total}`;
+// ---------- STATUS TRANSFER (disimpan di sheet "Transfer", dibagi ke semua orang) ----------
+let pendingTransferUpdates = 0;
 
-function rincianBlock(namaLawan, g, warna, paid, labelCek, allowCheck) {
-  const key = paidKey(g);
-  const done = allowCheck && !!paid[key];
+function getTransferRecord(dari, ke) {
+  return globalTransfer.find(r => r.dari === dari && r.ke === ke) || null;
+}
+
+// Status satu pasangan. Centang hanya berlaku kalau jumlah yang ditandai sama dengan utang sekarang.
+function statusTransfer(g) {
+  const rec = getTransferRecord(g.dari, g.ke);
+  const cocok = !!rec && Number(rec.jumlah) === g.total;
+  return {
+    sudahTF: cocok && isYes(rec.sudahTF),
+    sudahTerima: cocok && isYes(rec.sudahTerima),
+    berubah: !!rec && !cocok && (isYes(rec.sudahTF) || isYes(rec.sudahTerima)),
+    jumlahLama: rec ? Number(rec.jumlah) : 0
+  };
+}
+
+function teksStatus(g, st) {
+  if (st.sudahTF && st.sudahTerima) return { teks: "Selesai ✓ (sudah transfer dan sudah diterima)", warna: "text-green-600" };
+  if (st.sudahTF) return { teks: `${g.dari} sudah transfer — menunggu ${g.ke} konfirmasi terima`, warna: "text-amber-600" };
+  if (st.sudahTerima) return { teks: `${g.ke} menandai sudah menerima`, warna: "text-amber-600" };
+  if (st.berubah) return { teks: `Jumlah berubah (sebelumnya ditandai ${formatRupiah(st.jumlahLama)}). Tandai ulang.`, warna: "text-amber-600" };
+  return { teks: "Belum transfer", warna: "text-slate-400" };
+}
+
+// jenis: "keluar" (pemilik kartu = pengirim) atau "masuk" (pemilik kartu = penerima)
+function rincianBlock(namaLawan, g, warna, jenis, allowCheck) {
+  const st = statusTransfer(g);
+  const selesai = st.sudahTF && st.sudahTerima;
+  const field = jenis === "keluar" ? "SudahTF" : "SudahTerima";
+  const milikku = jenis === "keluar" ? st.sudahTF : st.sudahTerima;
+  const labelCek = jenis === "keluar" ? "Sudah tf" : "Sudah terima";
+  const info = teksStatus(g, st);
 
   const checkboxHtml = allowCheck ? `
     <label class="flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer select-none">
-      <input type="checkbox" class="tf-check rounded text-green-600 focus:ring-green-500" data-paykey="${escapeHtml(key)}" ${done ? "checked" : ""}>
+      <input type="checkbox" class="tf-check rounded text-green-600 focus:ring-green-500"
+        data-dari="${escapeHtml(g.dari)}" data-ke="${escapeHtml(g.ke)}" data-jumlah="${g.total}" data-field="${field}" ${milikku ? "checked" : ""}>
       <span>${labelCek}</span>
     </label>` : "";
 
@@ -864,11 +893,12 @@ function rincianBlock(namaLawan, g, warna, paid, labelCek, allowCheck) {
     </div>`).join("");
 
   return `
-    <div class="tf-block py-3 ${done ? "tf-done" : ""}">
+    <div class="tf-block py-3 ${selesai ? "tf-done" : ""}" data-done="${selesai ? 1 : 0}">
       <div class="flex items-center justify-between gap-3 mb-1">
         <div class="tf-name text-sm font-semibold text-slate-800">${escapeHtml(namaLawan)}</div>
         ${checkboxHtml}
       </div>
+      <div class="tf-status text-xs mb-1 ${info.warna}">${escapeHtml(info.teks)}</div>
       ${rows}
       <div class="flex justify-between gap-3 text-sm font-bold mt-1.5 pt-1.5 border-t border-slate-100">
         <span class="text-slate-700">Total</span>
@@ -877,12 +907,12 @@ function rincianBlock(namaLawan, g, warna, paid, labelCek, allowCheck) {
     </div>`;
 }
 
-function sectionBlock(nama, jenis, judul, groups, sisi, warna, labelCek, paid, allowCheck) {
+function sectionBlock(nama, jenis, judul, groups, warna, allowCheck) {
   const skey = `${nama}|${jenis}`;
   const isOpen = openSections[skey] !== false;
   const total = groups.reduce((s, g) => s + g.total, 0);
   const rows = groups
-    .map(g => rincianBlock(sisi === "ke" ? g.ke : g.dari, g, warna, paid, labelCek, allowCheck))
+    .map(g => rincianBlock(jenis === "keluar" ? g.ke : g.dari, g, warna, jenis, allowCheck))
     .join("");
 
   return `
@@ -900,15 +930,15 @@ function sectionBlock(nama, jenis, judul, groups, sisi, warna, labelCek, paid, a
     </details>`;
 }
 
-function personCard(nama, porsi, groups, paid, allowCheck) {
+function personCard(nama, porsi, groups, allowCheck) {
   const keluar = groups.filter(g => g.dari === nama);
   const masuk = groups.filter(g => g.ke === nama);
 
   const border = keluar.length ? "border-red-200" : masuk.length ? "border-green-200" : "border-slate-200";
 
   let body = "";
-  if (keluar.length) body += sectionBlock(nama, "keluar", "Transfer ke :", keluar, "ke", "text-red-600", "Sudah tf", paid, allowCheck);
-  if (masuk.length) body += sectionBlock(nama, "masuk", "Terima dari :", masuk, "dari", "text-green-600", "Sudah terima", paid, allowCheck);
+  if (keluar.length) body += sectionBlock(nama, "keluar", "Transfer ke :", keluar, "text-red-600", allowCheck);
+  if (masuk.length) body += sectionBlock(nama, "masuk", "Terima dari :", masuk, "text-green-600", allowCheck);
   if (!keluar.length && !masuk.length) {
     body = `<p class="mt-4 text-sm text-slate-400">Tidak ada transfer.</p>`;
   }
@@ -926,20 +956,17 @@ function personCard(nama, porsi, groups, paid, allowCheck) {
     </div>`;
 }
 
+// Progres = jumlah pasangan yang sudah selesai dua sisi (sudah tf DAN sudah diterima)
 function refreshProgress() {
   document.querySelectorAll("#transferSummary details[data-skey]").forEach(d => {
-    const checks = d.querySelectorAll(".tf-check");
-    if (checks.length === 0) {
-      const el = d.querySelector(".tf-progress");
-      if (el) el.textContent = "";
-      return;
-    }
-    const done = Array.from(checks).filter(c => c.checked).length;
     const el = d.querySelector(".tf-progress");
     if (!el) return;
-    el.textContent = done === checks.length ? "Semua selesai \u2713" : `${done}/${checks.length} selesai`;
-    el.classList.toggle("text-green-600", done === checks.length);
-    el.classList.toggle("font-semibold", done === checks.length);
+    const blocks = d.querySelectorAll(".tf-block");
+    const done = Array.from(blocks).filter(b => b.dataset.done === "1").length;
+    const semua = blocks.length > 0 && done === blocks.length;
+    el.textContent = semua ? "Semua selesai ✓" : `${done}/${blocks.length} selesai`;
+    el.classList.toggle("text-green-600", semua);
+    el.classList.toggle("font-semibold", semua);
   });
 }
 
@@ -950,20 +977,20 @@ function renderTransfer() {
   const summary = document.getElementById("transferSummary");
   const porsiMap = hitungPorsiPribadi();
   const groups = hitungUtang();
-  const paid = loadPaid();
 
   renderTidakDihitung();
 
-  const names = showAllTransfer ? Object.keys(porsiMap).sort() : [me];
-  const allowCheck = !showAllTransfer;
+  // Kartu sendiri selalu di atas; centang hanya aktif di kartu sendiri
+  const lain = Object.keys(porsiMap).filter(n => n !== me).sort();
+  const names = showAllTransfer ? [me, ...lain] : [me];
 
   summary.innerHTML = names
-    .map(n => personCard(n, porsiMap[n] || 0, groups, paid, allowCheck))
+    .map(n => personCard(n, porsiMap[n] || 0, groups, n === me))
     .join("");
   refreshProgress();
 
   document.getElementById("currentUserTransferLabel").innerText =
-    showAllTransfer ? "Semua orang (lihat saja)" : me;
+    showAllTransfer ? "Semua orang (centang hanya di kartumu)" : me;
 
   const btn = document.getElementById("btnToggleShowAllTransfer");
   if (btn) {
@@ -976,22 +1003,55 @@ function toggleShowAllTransfer() {
   renderTransfer();
 }
 
-document.getElementById("transferSummary").addEventListener("change", (e) => {
+// Centang: tampil langsung (optimistis), disimpan ke sheet, dikembalikan kalau gagal
+document.getElementById("transferSummary").addEventListener("change", async (e) => {
   const cb = e.target;
   if (!cb.classList || !cb.classList.contains("tf-check")) return;
 
-  const key = cb.dataset.paykey;
-  const paid = loadPaid();
-  if (cb.checked) paid[key] = true; else delete paid[key];
-  savePaid(paid);
+  const me = getCurrentUser();
+  if (!me) return;
 
-  document.querySelectorAll("#transferSummary .tf-check").forEach(o => {
-    if (o.dataset.paykey === key) {
-      o.checked = cb.checked;
-      o.closest(".tf-block").classList.toggle("tf-done", cb.checked);
-    }
-  });
-  refreshProgress();
+  const dari = cb.dataset.dari;
+  const ke = cb.dataset.ke;
+  const field = cb.dataset.field;
+  const jumlah = Number(cb.dataset.jumlah);
+  const nilai = cb.checked ? "y" : "n";
+
+  const idx = globalTransfer.findIndex(r => r.dari === dari && r.ke === ke);
+  const lama = idx >= 0 ? JSON.parse(JSON.stringify(globalTransfer[idx])) : null;
+
+  let rec = idx >= 0 ? globalTransfer[idx] : null;
+  if (!rec) {
+    rec = { dari, ke, jumlah, sudahTF: "n", sudahTerima: "n", tfOleh: "", terimaOleh: "" };
+    globalTransfer.push(rec);
+  }
+  if (Number(rec.jumlah) !== jumlah) {   // utang berubah sejak terakhir ditandai: sisi lain ikut reset
+    rec.jumlah = jumlah;
+    rec.sudahTF = "n"; rec.sudahTerima = "n"; rec.tfOleh = ""; rec.terimaOleh = "";
+  }
+  if (field === "SudahTF") { rec.sudahTF = nilai; rec.tfOleh = cb.checked ? me : ""; }
+  else { rec.sudahTerima = nilai; rec.terimaOleh = cb.checked ? me : ""; }
+  renderTransfer();
+
+  pendingTransferUpdates++;
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "setTransfer", dari, ke, jumlah, field, value: nilai, oleh: me })
+    });
+    const hasil = await res.json();
+    if (hasil.status !== "success") throw new Error(hasil.message || "Gagal menyimpan.");
+  } catch (err) {
+    const i2 = globalTransfer.findIndex(r => r.dari === dari && r.ke === ke);
+    if (lama) { if (i2 >= 0) globalTransfer[i2] = lama; else globalTransfer.push(lama); }
+    else if (i2 >= 0) globalTransfer.splice(i2, 1);
+    renderTransfer();
+    alert("Gagal menyimpan status transfer: " + err.message);
+  } finally {
+    pendingTransferUpdates--;
+    if (pendingTransferUpdates === 0) loadData(true);   // sinkron ulang dengan sheet
+  }
 });
 
 document.getElementById("tabTransfer").addEventListener("toggle", (e) => {
