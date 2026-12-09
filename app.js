@@ -80,6 +80,34 @@ const formatDate = (dateStr) => {
   return isNaN(d) ? dateStr : d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
 };
 
+// ==========================================
+// FUNGSI BANTUAN: KALKULATOR INPUT (+ - * /)
+// ==========================================
+function evaluateMath(expr) {
+  if (!expr) return 0;
+  
+  // Hapus spasi dan koma (jadi "40.000 + 5.000" -> "40000+5000")
+  const cleaned = String(expr).replace(/[\s,]/g, "");
+  
+  // Jika isinya cuma angka murni
+  if (/^[0-9.]+$/.test(cleaned)) {
+    return Number(cleaned) || 0;
+  }
+
+  // Pastikan hanya berisi angka, titik, dan operator matematika dasar
+  if (!/^[0-9+\-*/().]+$/.test(cleaned)) {
+    return 0; // Tolak jika ada huruf/karakter aneh
+  }
+
+  try {
+    // Evaluasi ekspresi matematika (aman karena sudah difilter ketat)
+    const result = new Function("return (" + cleaned + ")")();
+    return (typeof result === "number" && !isNaN(result) && isFinite(result)) ? result : 0;
+  } catch (e) {
+    return 0;
+  }
+}
+
 function toggleForm() {
   const sec = document.getElementById("formSection");
   sec.classList.toggle("hidden");
@@ -294,7 +322,8 @@ function getHasilKalkulasiMakan() {
   const pemakan = [];
 
   inputs.forEach(inp => {
-    const val = Number(inp.value) || 0;
+    // Menggunakan evaluateMath agar support input 40000 + 5000
+    const val = evaluateMath(inp.value);
     if (val > 0) {
       pemakan.push({ nama: inp.dataset.nama, base: val });
     }
@@ -678,7 +707,7 @@ function setupPeopleUI() {
         <span class="text-sm font-medium text-slate-700">${escapeHtml(nama)}</span>
         <div class="relative w-36 sm:w-44">
           <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">Rp</span>
-          <input type="number" data-nama="${escapeHtml(nama)}" oninput="hitungPreviewMakan()" placeholder="0" min="0"
+          <input type="text" inputmode="numeric" data-nama="${escapeHtml(nama)}" oninput="hitungPreviewMakan()" placeholder="0 + 0" 
             class="makan-person-input w-full pl-8 pr-2.5 py-1.5 border border-slate-300 rounded-md text-sm text-right focus:outline-none focus:border-blue-500">
         </div>
       `;
