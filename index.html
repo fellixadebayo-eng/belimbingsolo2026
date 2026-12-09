@@ -27,7 +27,7 @@
           <option value="">-- Pilih namamu --</option>
         </select>
         <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg text-sm transition">
-          Masuk
+          Login
         </button>
       </form>
     </div>
@@ -64,7 +64,7 @@
             Bagi Rata
           </button>
           <button type="button" id="btnModeMakan" onclick="setSplitMode('makan')" class="px-3 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">
-            Beda per Orang (Makan)
+            Makan/Pembagian Per Orang
           </button>
         </div>
       </div>
@@ -79,7 +79,7 @@
             <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Kategori</label>
             <select id="inputKategori" onchange="onKategoriChange()" class="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-sm">
               <option value="Konsumsi">Konsumsi (Makan/Minum)</option>
-              <option value="Transport" selected>Transport (Bensin/Tol/Parkir)</option>
+              <option value="Transport" selected>Transport (Tiket Kereta/Bensin/Tol/Parkir)</option>
               <option value="Tiket/Wisata">Tiket / Wisata</option>
               <option value="Penginapan">Penginapan</option>
               <option value="Lainnya">Lainnya</option>
@@ -100,7 +100,7 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Dibayar Oleh (Yang Nalangin)</label>
+          <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Dibayar Oleh </label>
           <select id="inputPembayar" required class="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-sm">
             <option value="">Memuat daftar nama...</option>
           </select>
