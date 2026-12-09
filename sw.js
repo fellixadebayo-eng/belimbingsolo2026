@@ -1,14 +1,21 @@
 // ==========================================
 // SERVICE WORKER — Dolan
 // ==========================================
-const CACHE = "dolan-v7.1.2";   // naikkan versi
+const CACHE = "dolan-v8.0";   // naikkan versi
 
 const ASET = [
   "./",
   "./index.html",
   "./style.css",
   "./app.js",
-  "./config.js"
+  "./config.js",
+  "./site.webmanifest",
+  "./assets/android-chrome-192x192.png",
+  "./assets/android-chrome-512x512.png",
+  "./assets/apple-touch-icon.png",
+  "./assets/favicon-16x16.png",
+  "./assets/favicon-32x32.png",
+  "./assets/favicon.ico"
 ];
 
 // --- INSTALL ---
