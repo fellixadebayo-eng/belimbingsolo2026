@@ -122,28 +122,30 @@ function applyConfig() {
     document.documentElement.style.setProperty("--warna-latar", DOLAN_CONFIG.backgroundColor);
   }
 }
+
 // ==========================================
 // ZONA 2E: DYNAMIC MANIFEST
 // ==========================================
 function applyDynamicManifest() {
   const c = DOLAN_CONFIG;
+  const baseUrl = window.location.href;
   
   const manifest = {
     name: c.appTitle || "Aplikasi",
     short_name: c.shortName || c.appTitle || "App",
     description: c.description || "Aplikasi catatan",
-    start_url: "./index.html",
-    scope: "./",
+    start_url: new URL("./index.html", baseUrl).href,
+    scope: new URL("./", baseUrl).href,
     display: "standalone",
     orientation: "portrait",
     background_color: c.backgroundColor || "#f1f5f9",
     theme_color: c.primaryColor || "#2563eb",
     lang: "id",
     icons: [
-      { "src": "assets/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-      { "src": "assets/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-      { "src": "assets/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-      { "src": "assets/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+      { "src": new URL("assets/android-chrome-192x192.png", baseUrl).href, "sizes": "192x192", "type": "image/png", "purpose": "any" },
+      { "src": new URL("assets/android-chrome-192x192.png", baseUrl).href, "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+      { "src": new URL("assets/android-chrome-512x512.png", baseUrl).href, "sizes": "512x512", "type": "image/png", "purpose": "any" },
+      { "src": new URL("assets/android-chrome-512x512.png", baseUrl).href, "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
     ]
   };
 
