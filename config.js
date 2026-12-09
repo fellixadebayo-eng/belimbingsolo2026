@@ -9,7 +9,8 @@ const DOLAN_CONFIG = {
   // ---------- IDENTITAS APLIKASI ----------
   appTitle: "Catatan Pengeluaran Surakarta",     // judul tab browser
   appHeaderTitle: "Catatan Pengeluaran Surakarta", // judul besar di header
-
+  shortName: "Surakarta", // shortname buat PWA
+  description: "Catatan pengeluaran, rekap transfer, dan rundown perjalanan.", // deskripsi buat PWA
   // ---------- LAYAR LOGIN ----------
   loginTitle: "Catatan Pengeluaran Surakarta",
   loginDescription: "Pilih namamu untuk masuk. Tidak perlu password.",
