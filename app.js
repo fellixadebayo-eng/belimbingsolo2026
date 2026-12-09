@@ -1,7 +1,11 @@
 // ==========================================
 // ZONA 1: KONFIGURASI & STATE GLOBAL
 // ==========================================
-const API_URL = "https://script.google.com/macros/s/AKfycbxtI6Op6wAwOQo-AuIis29we4RsHPYQ4EqsoGD52qpnrxjg5uiVmb25RPXn7TY0Mzso/exec";
+// Konfigurasi dibaca dari config.js (dimuat sebelumnya di index.html)
+if (typeof DOLAN_CONFIG === "undefined") {
+  console.error("config.js belum dimuat! Cek <script src='config.js'> di index.html");
+}
+const API_URL = DOLAN_CONFIG.apiUrl;
 
 const CURRENT_USER_KEY = "dolan_current_user_v1";
 const DARK_MODE_KEY = "dolan_dark_mode_v1";
@@ -17,6 +21,7 @@ let lastPesertaSig = "";   // penanda daftar peserta terakhir (untuk deteksi per
 
 document.addEventListener("DOMContentLoaded", () => {
   initDarkMode();
+  applyConfig();   // terapkan konfigurasi dari config.js
 
   document.getElementById("inputTanggal").valueAsDate = new Date();
 
@@ -56,6 +61,52 @@ function toggleDarkMode() {
   } catch (e) {}
   const btn = document.getElementById("btnDarkMode");
   if (btn) btn.innerText = isDark ? "☀️" : "🌙";
+}
+
+// ==========================================
+// ZONA 2C: TERAPKAN KONFIGURASI (config.js)
+// ==========================================
+function applyConfig() {
+  // Judul halaman & header
+  document.title = DOLAN_CONFIG.appTitle;
+  const setTxt = (id, txt) => {
+    const el = document.getElementById(id);
+    if (el && txt) el.innerText = txt;
+  };
+  setTxt("appHeaderTitle", DOLAN_CONFIG.appHeaderTitle);
+  setTxt("loginTitle", DOLAN_CONFIG.loginTitle);
+  setTxt("loginDescription", DOLAN_CONFIG.loginDescription);
+  setTxt("loginSubmitBtn", DOLAN_CONFIG.loginButton);
+  setTxt("tabBtnRincian", DOLAN_CONFIG.tabRincian);
+  setTxt("tabBtnTransfer", DOLAN_CONFIG.tabTransfer);
+  setTxt("tabBtnRundown", DOLAN_CONFIG.tabRundown);
+  setTxt("rundownTitle", DOLAN_CONFIG.rundownTitle);
+  setTxt("rundownSubtitle", DOLAN_CONFIG.rundownSubtitle);
+
+  // Kategori
+  populateCategories();
+
+  // Warna (hanya variabel CSS)
+  if (DOLAN_CONFIG.primaryColor) {
+    document.documentElement.style.setProperty("--warna-utama", DOLAN_CONFIG.primaryColor);
+  }
+  if (DOLAN_CONFIG.backgroundColor) {
+    document.documentElement.style.setProperty("--warna-latar", DOLAN_CONFIG.backgroundColor);
+  }
+}
+
+function populateCategories() {
+  const sel = document.getElementById("inputKategori");
+  if (!sel || !Array.isArray(DOLAN_CONFIG.categories)) return;
+
+  sel.innerHTML = DOLAN_CONFIG.categories
+    .map(c => `<option value="${escapeHtml(c.value)}">${escapeHtml(c.label)}</option>`)
+    .join("");
+
+  if (DOLAN_CONFIG.defaultCategory &&
+      DOLAN_CONFIG.categories.some(c => c.value === DOLAN_CONFIG.defaultCategory)) {
+    sel.value = DOLAN_CONFIG.defaultCategory;
+  }
 }
 
 const formatRupiah = (num) => {
@@ -354,7 +405,7 @@ async function loadData(silent = false) {
 
 // ---------- PEMBARUAN OTOMATIS ----------
 // Google Sheets tidak mengirim notifikasi, jadi halaman mengecek data berkala.
-const AUTO_REFRESH_MS = 20000;
+const AUTO_REFRESH_MS = DOLAN_CONFIG.autoRefreshMs || 20000;
 let lastAutoRefresh = 0;
 
 function autoRefresh() {
