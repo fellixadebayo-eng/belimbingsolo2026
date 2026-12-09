@@ -1,7 +1,7 @@
 // ==========================================
 // SERVICE WORKER — Dolan
 // ==========================================
-const CACHE = "dolan-v8.4";   // naikkan versi
+const CACHE = "dolan-v8.4.1";   // naikkan versi
 
 const ASET = [
   "./",
